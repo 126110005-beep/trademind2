@@ -39,8 +39,9 @@ export default async function DataPage() {
           Real-time prices. Never shown at present, because no free NSE source provides them.
         </Row>
         <Row term={<StatusTag status="DELAYED" />}>
-          Real prices from NSE&apos;s public data server. During trading hours they run one to three minutes behind; after
-          hours they are the day&apos;s close.
+          Real prices from NSE&apos;s public data server. During trading hours they are usually five to ten minutes old:
+          NSE delays them by up to three, and this site asks for new ones every five. After hours they are the day&apos;s
+          close.
         </Row>
         <Row term={<StatusTag status="SAMPLE" />}>
           Real NSE closes that end on 30 April 2021. They keep the site usable when NSE cannot be reached, and say nothing

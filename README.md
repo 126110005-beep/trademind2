@@ -49,7 +49,7 @@ Every setting is optional. Copy `.env.example` to `.env.local` to change one.
 | | |
 | --- | --- |
 | Source | [NSE's public MCP servers](https://www.nseindia.in/nse-mcp). Free, no key |
-| Delay | One to three minutes during trading hours, otherwise the day's close |
+| Delay | Usually five to ten minutes during trading hours: NSE delays prices by up to three, and the site refreshes them every five. After hours, the day's close |
 | History | Daily prices, one year loaded. No minute-by-minute data |
 | Terms | Information and learning only. Not for real-time trading or commercial products |
 | Coverage | 48 large NSE stocks in 8 sectors |

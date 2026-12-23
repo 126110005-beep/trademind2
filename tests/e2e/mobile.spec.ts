@@ -125,7 +125,7 @@ test("the price on a stock page lines up with its date", async ({ page }) => {
 test("no page is wider than the screen", async ({ page }) => {
   for (const width of [320, 412, 768, 1024]) {
     await page.setViewportSize({ width, height: 860 });
-    for (const path of ["/", "/dashboard", "/sectors", "/stocks", "/stocks/BAJAJ-AUTO", "/data", "/sign-in", "/sign-up"]) {
+    for (const path of ["/", "/dashboard", "/sectors", "/stocks", "/stocks/BAJAJ-AUTO", "/strategies", "/data", "/sign-in", "/sign-up"]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await page.waitForTimeout(400);
@@ -133,4 +133,15 @@ test("no page is wider than the screen", async ({ page }) => {
       expect(extra, `${path} at ${width}px`).toBeLessThanOrEqual(0);
     }
   }
+});
+
+test("running a test on a phone brings the result into view", async ({ page }) => {
+  await page.goto("/strategies");
+  const heading = page.getByRole("heading", { name: /became/ });
+  await expect(heading).toBeAttached();
+  await page.getByRole("button", { name: "Dip in an uptrend" }).click();
+  await expect(page.getByTestId("in-words")).toContainText("RSI");
+  await page.getByRole("button", { name: "Run the test" }).click();
+  await expect(heading).toBeInViewport({ ratio: 1 });
+  await expect(heading).toBeFocused();
 });

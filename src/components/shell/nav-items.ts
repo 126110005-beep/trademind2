@@ -1,4 +1,4 @@
-import { Bookmark, Circle, Database, LayoutDashboard, List, Mountain, type LucideIcon } from "lucide-react";
+import { Bookmark, Circle, Database, FlaskConical, LayoutDashboard, List, Mountain, type LucideIcon } from "lucide-react";
 
 interface NavItem {
   href: string;
@@ -13,6 +13,7 @@ const ITEMS: NavItem[] = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/sectors", label: "Sectors", icon: Circle },
   { href: "/stocks", label: "Stocks", icon: List },
+  { href: "/strategies", label: "Strategies", icon: FlaskConical },
   { href: "/watchlists", label: "Watchlists", icon: Bookmark, account: true },
   { href: "/data", label: "Data", icon: Database },
 ];

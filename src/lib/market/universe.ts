@@ -94,8 +94,14 @@ const table: Record<SectorId, [symbol: string, name: string, amfiCapCr: number][
   ],
 };
 
+/** NSE files prices under the symbol of the day, so older ones have to be asked for by the old symbol. */
+const RENAMED: Record<string, StockMeta["formerly"]> = {
+  // Renamed after Tata Motors' commercial vehicles were split off on 14 October 2025.
+  TMPV: { symbol: "TATAMOTORS", until: "2025-10-23" },
+};
+
 export const UNIVERSE: StockMeta[] = SECTORS.flatMap(({ id }) =>
-  table[id].map(([symbol, name, amfiCapCr]) => ({ symbol, name, sector: id, amfiCapCr })),
+  table[id].map(([symbol, name, amfiCapCr]) => ({ symbol, name, sector: id, amfiCapCr, formerly: RENAMED[symbol] })),
 );
 
 const bySymbol = new Map(UNIVERSE.map((stock) => [stock.symbol, stock]));

@@ -1,3 +1,5 @@
+import type { Strategy } from "../strategy/schema";
+
 /** Matches supabase/migrations. Change both together. */
 export type Database = {
   public: {
@@ -27,6 +29,13 @@ export type Database = {
             referencedColumns: ["id", "user_id"];
           },
         ];
+      };
+      strategies: {
+        /** `rules` may have been saved by an older version of the site, so it has to be checked when read. */
+        Row: { id: string; user_id: string; name: string; rules: unknown; created_at: string; updated_at: string };
+        Insert: { name: string; rules: Strategy };
+        Update: { name?: string; rules?: Strategy };
+        Relationships: [];
       };
     };
     Views: Record<never, never>;

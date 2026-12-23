@@ -9,6 +9,8 @@ export interface StockMeta {
   sector: SectorId;
   /** AMFI six-month average market cap to 30 June 2026, in crore rupees. */
   amfiCapCr: number;
+  /** Set when the stock traded under another symbol, up to and including `until`. */
+  formerly?: { symbol: string; until: string };
 }
 
 export interface StockSeries {

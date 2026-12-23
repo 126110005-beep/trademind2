@@ -33,6 +33,18 @@ describe("adjustBars", () => {
     expect(notes[0]).toContain("₹773.60 to ₹289.50");
   });
 
+  it("adjusts a small demerger that NSE lists, but no other small fall", () => {
+    // ITC, 6 January 2025: the hotels were a small part of the price.
+    const prices = [bar("2025-01-03", 480, 481.6), bar("2025-01-06", 455.6, 449.8)];
+    const action = { exDate: "2025-01-06", actionType: "OTHER", purpose: "Scheme Of Arrangement", adjustmentFactor: 1 };
+    const { bars, notes } = adjustBars(prices, [action]);
+    expect(bars[0].close).toBeCloseTo(455.6);
+    expect(notes[0]).toContain("Demerger on 6 Jan 2025");
+    expect(adjustBars(prices, []).bars[0].close).toBe(481.6);
+    // A day that opens higher has nothing to correct.
+    expect(adjustBars([bar("2025-01-03", 440, 440), prices[1]], [action]).bars[0].close).toBe(440);
+  });
+
   it("leaves dividends and genuine bad days alone", () => {
     const { bars, notes } = adjustBars(
       [bar("2026-01-01", 100, 100), bar("2026-01-02", 89, 85)],

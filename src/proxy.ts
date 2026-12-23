@@ -53,11 +53,11 @@ export const config = {
     "/account/:path*",
     "/watchlists/:path*",
     {
-      source: "/((?!_next/|api/market/|.*\\.(?:ico|png|svg|jpg|webp|txt|xml|woff2)$).*)",
+      source: "/((?!_next/|api/|.*\\.(?:ico|png|svg|jpg|webp|txt|xml|woff2)$).*)",
       has: [{ type: "cookie", key: "trademind-auth" }],
     },
     {
-      source: "/((?!_next/|api/market/|.*\\.(?:ico|png|svg|jpg|webp|txt|xml|woff2)$).*)",
+      source: "/((?!_next/|api/|.*\\.(?:ico|png|svg|jpg|webp|txt|xml|woff2)$).*)",
       has: [{ type: "cookie", key: "trademind-auth.0" }],
     },
   ],

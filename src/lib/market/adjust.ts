@@ -24,6 +24,8 @@ export interface AdjustedBars {
 /** A large-cap stock does not open this far from its last close unless its share structure changed. */
 const BREAK_THRESHOLD = 0.3;
 
+const isDemerger = ({ purpose }: CorporateAction) => /demerg|arrangement|spin/i.test(purpose);
+
 /**
  * Makes prices before a split, bonus or demerger comparable with prices after it.
  *
@@ -59,9 +61,10 @@ export function adjustBars(raw: DailyBar[], actions: CorporateAction[]): Adjuste
     const lastClose = bars[i - 1].close;
     const { date, open } = bars[i];
     const factor = open / lastClose;
-    if (Math.abs(factor - 1) < BREAK_THRESHOLD) continue;
-    const cause = actions.find((action) => action.exDate === date);
-    const label = cause && /demerg|arrangement|spin/i.test(cause.purpose) ? "Demerger" : "Price reset";
+    const demerger = actions.some((action) => action.exDate === date && isDemerger(action));
+    // A small part leaving moves the price less than the threshold, so there NSE's own list decides.
+    if (Math.abs(factor - 1) < BREAK_THRESHOLD && !(demerger && factor < 1)) continue;
+    const label = demerger ? "Demerger" : "Price reset";
     scalePricesBefore(i, factor);
     notes.push(
       `${label} on ${formatDate(date)}: the price went from ₹${lastClose.toFixed(2)} to ₹${open.toFixed(2)} overnight. ` +

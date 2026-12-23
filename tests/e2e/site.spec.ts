@@ -10,6 +10,8 @@ test("the main navigation reaches every page", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
   await nav.getByRole("link", { name: "Sectors" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Which sectors are rising?" })).toBeVisible();
+  await nav.getByRole("link", { name: "Strategies" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Strategies" })).toBeVisible();
   await nav.getByRole("link", { name: "Watchlists" }).click();
   await expect(page).toHaveURL("/sign-in?next=%2Fwatchlists");
   await nav.getByRole("link", { name: "Data" }).click();
@@ -20,7 +22,7 @@ test("the main navigation reaches every page", async ({ page }) => {
 
 test("every internal link leads somewhere", async ({ page, request }) => {
   const links = new Set<string>();
-  for (const path of ["/", "/dashboard", "/sectors", "/stocks", "/stocks/RELIANCE", "/data", "/sign-in", "/sign-up", "/reset-password"]) {
+  for (const path of ["/", "/dashboard", "/sectors", "/stocks", "/stocks/RELIANCE", "/strategies", "/data", "/sign-in", "/sign-up", "/reset-password"]) {
     await page.goto(path);
     for (const href of await page.locator("a[href^='/']").evaluateAll((all) => all.map((a) => a.getAttribute("href")!)))
       links.add(href);
@@ -46,7 +48,11 @@ test("the theme switches, survives a reload and follows to other pages", async (
 test("search opens from the keyboard and finds a stock by company name", async ({ page }) => {
   await page.goto("/stocks");
   await expect(page.getByRole("table")).toBeVisible();
-  await page.keyboard.press("/");
+  // The table is in the page before its scripts run, and a key pressed that early does nothing.
+  await expect(async () => {
+    await page.keyboard.press("/");
+    await expect(page.getByPlaceholder("Symbol, company or sector")).toBeVisible({ timeout: 1000 });
+  }).toPass();
   await page.getByPlaceholder("Symbol, company or sector").fill("infos");
   await expect(page.getByRole("option", { name: /INFY/ })).toBeVisible();
   await page.keyboard.press("Enter");
@@ -157,7 +163,7 @@ test("an unknown stock gets a helpful page", async ({ page, problems }) => {
 for (const theme of ["dark", "light"]) {
   test(`no accessibility violations in the ${theme} theme`, async ({ page }) => {
     await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
-    for (const path of ["/", "/dashboard", "/sectors", "/stocks", "/stocks/RELIANCE", "/data", "/sign-in", "/sign-up", "/reset-password"]) {
+    for (const path of ["/", "/dashboard", "/sectors", "/stocks", "/stocks/RELIANCE", "/strategies", "/data", "/sign-in", "/sign-up", "/reset-password"]) {
       await page.goto(path);
       await page.waitForLoadState("networkidle", { timeout: 15_000 });
       const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();

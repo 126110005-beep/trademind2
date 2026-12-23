@@ -2,7 +2,11 @@ import { defineConfig, devices } from "@playwright/test";
 
 const PORT = 4100;
 const MOCK_PORT = 4010;
-const env = { MARKET_DATA_PROVIDER: "nse", NSE_MCP_BASE_URL: `http://127.0.0.1:${MOCK_PORT}` };
+const env = {
+  MARKET_DATA_PROVIDER: "nse",
+  NSE_MCP_BASE_URL: `http://127.0.0.1:${MOCK_PORT}`,
+  NSE_REQUEST_INTERVAL_MS: "0",
+};
 // Set PLAYWRIGHT_CHROMIUM to use a browser that Playwright did not install itself.
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM || undefined;
 

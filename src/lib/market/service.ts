@@ -9,7 +9,7 @@ const isBuild = () => process.env.NEXT_PHASE === "phase-production-build";
 
 /**
  * Daily history shared by every page. On Vercel, "use cache: remote" keeps one copy per region, so
- * NSE is asked for the full history about once per trading day rather than once per page.
+ * NSE is asked about new sessions a few times a day rather than once per page.
  */
 export async function getMarketDataset(): Promise<MarketDataset> {
   "use cache: remote";
@@ -23,11 +23,11 @@ export async function getMarketDataset(): Promise<MarketDataset> {
     return dataset;
   } catch (error) {
     console.error(`[market] ${provider.id} history unavailable:`, error);
-    // After launch, throwing keeps the last good copy. During a build there is none, so the sample
-    // stands in, clearly labelled, and the real source is retried within minutes.
+    // After launch, throwing keeps the last good copy. During a build there is none, so whatever is
+    // saved on disk stands in, then the clearly labelled sample. The source is asked again soon.
     if (!isBuild() && process.env.NODE_ENV === "production") throw error;
     cacheLife({ stale: 60, revalidate: 300, expire: 30 * DAY });
-    return sampleProvider.loadDataset(now);
+    return provider.loadDataset(now, { savedOnly: true }).catch(() => sampleProvider.loadDataset(now));
   }
 }
 

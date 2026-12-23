@@ -17,6 +17,9 @@
 /.next/
 /out/
 
+# prices saved by "npm run data:history": NSE's data is not ours to redistribute
+/.data/
+
 # production
 /build
 

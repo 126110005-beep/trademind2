@@ -33,7 +33,7 @@ const table: Record<SectorId, [symbol: string, name: string, amfiCapCr: number][
     ["HCLTECH", "HCL Technologies", 371546],
     ["WIPRO", "Wipro", 219094],
     ["TECHM", "Tech Mahindra", 145630],
-    ["LTM", "LTM (formerly LTIMindtree)", 138927],
+    ["PERSISTENT", "Persistent Systems", 83249],
   ],
   pharma: [
     ["SUNPHARMA", "Sun Pharmaceutical", 421557],

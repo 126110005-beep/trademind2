@@ -61,13 +61,31 @@ function barsFor(symbol: string): Bar[] {
   return bars;
 }
 
-function answer(tool: string, args: Record<string, string>, unknown: string[]): unknown {
+export interface MockOptions {
+  /** Symbols NSE does not know. */
+  unknown?: string[];
+  /** Newest session. */
+  end?: string;
+  /** Stocks split two for one, with the first day after the split. */
+  splits?: Record<string, string>;
+}
+
+type Arguments = Record<string, string> & { symbols?: string[]; months?: number };
+
+function answer(tool: string, args: Arguments, { unknown = [], end: newest = END, splits = {} }: MockOptions): unknown {
+  if (tool === "get_bulk_quote") {
+    const quotes = (args.symbols ?? []).filter((symbol) => !unknown.includes(symbol)).map((symbol) => ({ symbol, date: newest }));
+    return { count: quotes.length, quotes };
+  }
   const { symbol } = args;
   if (unknown.includes(symbol)) return { error: `Symbol not found: ${symbol}` };
-  const bars = barsFor(symbol);
+  const splitOn = splits[symbol];
+  const bars = barsFor(symbol)
+    .filter((bar) => bar.date <= newest)
+    .map((bar) => (splitOn && bar.date < splitOn ? { ...bar, open: bar.open * 2, close: bar.close * 2 } : bar));
   if (tool === "get_stock_history") {
-    const end = args.endDate < END ? args.endDate : END;
-    const start = iso(Date.parse(end) - 91 * DAY);
+    const end = args.endDate < newest ? args.endDate : newest;
+    const start = iso(Date.parse(end) - (args.months ?? 3) * 30.4 * DAY);
     const data = bars
       .filter((bar) => bar.date >= start && bar.date <= end)
       .map((bar) => ({ ...bar, series: "EQ" }));
@@ -77,7 +95,9 @@ function answer(tool: string, args: Record<string, string>, unknown: string[]): 
     const actions =
       symbol === "VEDL" && process.env.EOD_DIR
         ? [{ exDate: "2026-04-30", actionType: "OTHER", purpose: "Demerger", adjustmentFactor: 1 }]
-        : [];
+        : splitOn
+          ? [{ exDate: splitOn, actionType: "SPLIT", purpose: "Face value split", adjustmentFactor: 0.5 }]
+          : [];
     return { symbol, count: actions.length, actions };
   }
   if (tool === "cm_get_stock_quote") {
@@ -96,20 +116,20 @@ function answer(tool: string, args: Record<string, string>, unknown: string[]): 
   return { error: `Unknown tool: ${tool}` };
 }
 
-type Rpc = { id?: number; method: string; params?: { name: string; arguments: Record<string, string> } };
+type Rpc = { id?: number; method: string; params?: { name: string; arguments: Arguments } };
 
-function reply(message: Rpc, unknown: string[]) {
+function reply(message: Rpc, options: MockOptions) {
   if (message.id === undefined) return null;
   const result =
     message.method === "tools/call" && message.params
-      ? { content: [{ type: "text", text: JSON.stringify(answer(message.params.name, message.params.arguments, unknown)) }] }
+      ? { content: [{ type: "text", text: JSON.stringify(answer(message.params.name, message.params.arguments, options)) }] }
       : { protocolVersion: "2025-06-18", serverInfo: { name: "mock-nse", version: "0" } };
   return { jsonrpc: "2.0", id: message.id, result };
 }
 
-export function mockNseFetch({ unknown = [] as string[] } = {}): typeof fetch {
+export function mockNseFetch(options: MockOptions = {}): typeof fetch {
   return async (_url, init) => {
-    const body = reply(JSON.parse(String(init?.body)) as Rpc, unknown);
+    const body = reply(JSON.parse(String(init?.body)) as Rpc, options);
     return new Response(body ? JSON.stringify(body) : "", {
       status: body ? 200 : 202,
       headers: { "content-type": "application/json", "mcp-session-id": "test" },
@@ -123,7 +143,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     let text = "";
     request.on("data", (chunk) => (text += chunk));
     request.on("end", () => {
-      const body = request.method === "POST" ? reply(JSON.parse(text) as Rpc, []) : null;
+      const body = request.method === "POST" ? reply(JSON.parse(text) as Rpc, {}) : null;
       response.writeHead(body ? 200 : 202, { "content-type": "application/json", "mcp-session-id": "test" });
       response.end(body ? JSON.stringify(body) : "");
     });

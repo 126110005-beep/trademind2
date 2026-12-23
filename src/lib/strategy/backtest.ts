@@ -93,7 +93,7 @@ export interface BacktestResult {
   costs: Costs;
   years: { year: string; strategy: number; holding: number | null }[];
   stocks: { symbol: string; trades: number; profit: number }[];
-  /** Tested stocks whose prices start later than the test, with their first day. */
+  /** Tested stocks whose prices start too late for the first possible trade, with their first day. */
   late: { symbol: string; from: string }[];
   /** Asked for, but without any prices. */
   missing: string[];
@@ -146,7 +146,7 @@ export function runBacktest(history: TestHistory, strategy: Strategy): BacktestR
     costs: run.costs,
     years: byYear(tested, run.worth, held),
     stocks: byStock(run.trades),
-    late: stocks.filter(({ day }) => day[0] > start).map(({ symbol, day }) => ({ symbol, from: dates[day[0]] })),
+    late: stocks.filter(({ day }) => day[0] > start + 1).map(({ symbol, day }) => ({ symbol, from: dates[day[0]] })),
     missing: wanted.filter((symbol) => !stocks.some((stock) => stock.symbol === symbol)),
     warmUp: { needed: Math.max(...measures.map(daysNeeded)), available: start + 1 },
   };
@@ -375,19 +375,23 @@ function lastClose({ at, close }: Prepared, day: number): number {
 /**
  * The yardstick: every stock bought in equal parts at the first opening price the strategy could have
  * used, with the same buying costs, and never sold. Allows parts of a share, so that expensive stocks count.
+ * A stock without a price on just that day is bought on its next one. One that starts later is left out.
  */
 function holdAll(stocks: Prepared[], start: number, last: number, { capital, brokerage, slip }: Strategy): number[] | null {
   const day = start + 1;
-  const bought = stocks.filter(({ at }) => day <= last && at[day] >= 0);
+  const bought = stocks.flatMap((stock) => {
+    const bar = stock.day.findIndex((session) => session >= day);
+    return bar >= 0 && stock.day[0] <= day ? [{ stock, from: stock.day[bar], price: stock.open[bar] }] : [];
+  });
   if (!bought.length) return null;
   const part = capital / bought.length;
   const { brokerage: fee } = chargesFor("buy", part, brokerage);
   const rate = 1 + RATES.tax + RATES.stamp + (RATES.exchange + RATES.sebi) * (1 + RATES.gst);
   const spent = (part - fee * (1 + RATES.gst)) / rate;
-  const shares = bought.map(({ open, at }) => spent / (open[at[day]] * (1 + slip / 100)));
+  const shares = bought.map(({ price }) => spent / (price * (1 + slip / 100)));
   const worth = [capital];
   for (let now = day; now <= last; now += 1) {
-    worth.push(bought.reduce((sum, stock, i) => sum + shares[i] * lastClose(stock, now), 0));
+    worth.push(bought.reduce((sum, { stock, from }, i) => sum + (now < from ? part : shares[i] * lastClose(stock, now)), 0));
   }
   return worth;
 }

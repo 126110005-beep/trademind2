@@ -45,6 +45,32 @@ describe("adjustBars", () => {
     expect(adjustBars([bar("2025-01-03", 440, 440), prices[1]], [action]).bars[0].close).toBe(440);
   });
 
+  it("ignores a bonus in something other than the share", () => {
+    // TVS Motor, 25 August 2025: NSE lists a factor for preference shares, but the share did not change.
+    const { bars, notes } = adjustBars(
+      [bar("2025-08-22", 3280, 3294.6), bar("2025-08-25", 3310, 3300)],
+      [{ exDate: "2025-08-25", actionType: "BONUS", purpose: "Scheme Of Arrangement - Bonus Ncrps 4:1", adjustmentFactor: 0.2 }],
+    );
+    expect(bars[0]).toMatchObject({ close: 3294.6, volume: 100 });
+    expect(notes).toHaveLength(0);
+  });
+
+  it("keeps a rise that took place while prices were missing", () => {
+    // NTPC, August 2023 to March 2024: NSE's server only had the prices of its bonds.
+    const { bars, notes } = adjustBars([bar("2023-08-28", 217, 217.9), bar("2024-03-14", 321.05, 318)], []);
+    expect(bars[0].close).toBe(217.9);
+    expect(notes).toHaveLength(0);
+    expect(adjustBars([bar("2024-03-13", 217, 217.9), bar("2024-03-14", 321.05, 318)], []).notes[0]).toContain("Price reset");
+  });
+
+  it("finds a demerger on a day without a price", () => {
+    const { bars } = adjustBars(
+      [bar("2025-01-03", 480, 481.6), bar("2025-01-07", 455.6, 449.8)],
+      [{ exDate: "2025-01-06", actionType: "OTHER", purpose: "Demerger", adjustmentFactor: 1 }],
+    );
+    expect(bars[0].close).toBeCloseTo(455.6);
+  });
+
   it("leaves dividends and genuine bad days alone", () => {
     const { bars, notes } = adjustBars(
       [bar("2026-01-01", 100, 100), bar("2026-01-02", 89, 85)],

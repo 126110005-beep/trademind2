@@ -1,6 +1,7 @@
 import "server-only";
 import { adjustBars, type DailyBar } from "../market/adjust";
 import { readArchive } from "../market/archive";
+import { addDays } from "../market/calendar";
 import { toDailyBars } from "../market/nse-history";
 import { getMarketHistory } from "../market/service";
 import type { DataStatus, MarketHistory, StockHistory } from "../market/types";
@@ -29,7 +30,7 @@ export async function getLongHistory(): Promise<LongHistory> {
   const archive = recent.status === "SAMPLE" ? new Map<string, DailyBar[]>() : await older();
   const stocks = recent.stocks.map((stock) => ({
     symbol: stock.symbol,
-    bars: joinBars(archive.get(stock.symbol) ?? [], tradedBars(stock, recent.dates)),
+    bars: afterLastHole(joinBars(archive.get(stock.symbol) ?? [], tradedBars(stock, recent.dates))),
   }));
   const dates = [...new Set(stocks.flatMap(({ bars }) => bars.map(({ date }) => date)))].sort();
   const position = new Map(dates.map((date, i) => [date, i]));
@@ -75,6 +76,19 @@ export function joinBars(before: DailyBar[], after: DailyBar[]): DailyBar[] {
       })),
     ...after.filter(({ date }) => date >= seam.date),
   ];
+}
+
+/** In days. A shorter hole is read as days without trading. */
+const HOLE = 31;
+
+/**
+ * NSE's server has one price per company and day, and on some days that is the price of a bond or a warrant
+ * instead of the share. For companies with many bonds this went on for more than a year. Rules would take the days on both sides
+ * of such a hole for neighbours, so a stock only counts from the end of its last long one.
+ */
+export function afterLastHole(bars: DailyBar[]): DailyBar[] {
+  const start = bars.findLastIndex(({ date }, i) => i > 0 && addDays(bars[i - 1].date, HOLE) < date);
+  return bars.slice(Math.max(0, start));
 }
 
 const columns = (symbol: string, bars: DailyBar[], position: Map<string, number>): TestStock => ({

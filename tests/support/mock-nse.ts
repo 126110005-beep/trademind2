@@ -117,6 +117,8 @@ export interface MockOptions {
   splits?: Record<string, string>;
   /** Stocks that lost a part of their business, with the day and the share of the price that stayed. */
   demergers?: Record<string, { on: string; keeps: number }>;
+  /** Days on which NSE's server has a bond of the company instead of its share, first and last included. */
+  bonds?: Record<string, [from: string, to: string][]>;
   /** Stocks that joined the exchange later, with their first day. */
   listed?: Record<string, string>;
 }
@@ -124,7 +126,7 @@ export interface MockOptions {
 type Arguments = Record<string, string> & { symbols?: string[]; months?: number };
 
 function answer(tool: string, args: Arguments, options: MockOptions): unknown {
-  const { unknown = [], end: newest = END, splits = {}, demergers = {}, listed = {} } = options;
+  const { unknown = [], end: newest = END, splits = {}, demergers = {}, bonds = {}, listed = {} } = options;
   if (tool === "get_bulk_quote") {
     const quotes = (args.symbols ?? []).filter((symbol) => !unknown.includes(symbol)).map((symbol) => ({ symbol, date: newest }));
     return { count: quotes.length, quotes };
@@ -161,7 +163,11 @@ function answer(tool: string, args: Arguments, options: MockOptions): unknown {
     const data = bars
       .filter(({ date }) => date >= start && date <= end)
       .filter(({ date }) => (symbol === RENAMED.to ? date >= RENAMED.on : symbol !== RENAMED.from || date < RENAMED.on))
-      .map((bar) => ({ ...bar, series: "EQ" }));
+      .map((bar) =>
+        bonds[symbol]?.some(([from, to]) => bar.date >= from && bar.date <= to)
+          ? { ...bar, open: 1195, high: 1198, low: 1195, close: 1198, volume: 45, series: "ND" }
+          : { ...bar, series: "EQ" },
+      );
     if (!data.length) return { error: `Symbol not found: ${symbol}` };
     return { symbol, data, next_end_date: iso(Date.parse(start) - DAY) };
   }

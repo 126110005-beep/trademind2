@@ -1,4 +1,5 @@
 import { formatDate } from "@/lib/format";
+import { addDays } from "./calendar";
 
 export interface DailyBar {
   date: string;
@@ -23,6 +24,11 @@ export interface AdjustedBars {
 
 /** A large-cap stock does not open this far from its last close unless its share structure changed. */
 const BREAK_THRESHOLD = 0.3;
+/** Over more days than this, for which NSE had no price of the share, a large change can be a real one. */
+const NEIGHBOURS = 10;
+
+/** Shareholders sometimes get preference shares or bonds as a bonus. NSE lists a factor, but the share stays as it was. */
+const isOtherPaper = ({ purpose }: CorporateAction) => /ncrps|\bncds?\b|preference|debenture/i.test(purpose);
 
 const isDemerger = ({ purpose }: CorporateAction) => /demerg|arrangement|spin/i.test(purpose);
 
@@ -33,7 +39,8 @@ const isDemerger = ({ purpose }: CorporateAction) => /demerg|arrangement|spin/i.
  * drops because part of the business now trades separately. For those, the ex-date opening price
  * over the previous close is the market's own estimate of the factor, and the result is noted.
  */
-export function adjustBars(raw: DailyBar[], actions: CorporateAction[]): AdjustedBars {
+export function adjustBars(raw: DailyBar[], listed: CorporateAction[]): AdjustedBars {
+  const actions = listed.filter((action) => !isOtherPaper(action));
   const bars = [...raw].sort((a, b) => a.date.localeCompare(b.date)).map((bar) => ({ ...bar }));
   const notes: string[] = [];
 
@@ -58,12 +65,13 @@ export function adjustBars(raw: DailyBar[], actions: CorporateAction[]): Adjuste
   }
 
   for (let i = 1; i < bars.length; i += 1) {
-    const lastClose = bars[i - 1].close;
+    const { date: before, close: lastClose } = bars[i - 1];
     const { date, open } = bars[i];
     const factor = open / lastClose;
-    const demerger = actions.some((action) => action.exDate === date && isDemerger(action));
+    const demerger = actions.some((action) => action.exDate > before && action.exDate <= date && isDemerger(action));
+    const broken = Math.abs(factor - 1) >= BREAK_THRESHOLD && addDays(before, NEIGHBOURS) >= date;
     // A small part leaving moves the price less than the threshold, so there NSE's own list decides.
-    if (Math.abs(factor - 1) < BREAK_THRESHOLD && !(demerger && factor < 1)) continue;
+    if (!broken && !(demerger && factor < 1)) continue;
     const label = demerger ? "Demerger" : "Price reset";
     scalePricesBefore(i, factor);
     notes.push(

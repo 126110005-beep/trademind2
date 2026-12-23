@@ -3,7 +3,7 @@ import { adjustBars, type DailyBar } from "@/lib/market/adjust";
 import { readArchive, readNewestArchive, updateArchive } from "@/lib/market/archive";
 import { readNewestStore, toDailyBars, updateStore } from "@/lib/market/nse-history";
 import { NseRefusedError, resetPacing } from "@/lib/market/nse-mcp";
-import { joinBars } from "@/lib/strategy/history";
+import { afterLastHole, joinBars } from "@/lib/strategy/history";
 import { mockNseFetch, type MockOptions } from "../support/mock-nse";
 
 const disk = vi.hoisted(() => new Map<string, string>());
@@ -87,6 +87,18 @@ describe("five-year archive", () => {
     }
   }, 20_000);
 
+  it("never takes a bond for the share", async () => {
+    // As NSE's server has it for NTPC (more than a year) and HDFC Bank (less than a month).
+    const bonds: MockOptions["bonds"] = { NTPC: [["2022-03-14", "2023-08-24"]], HDFCBANK: [["2023-07-17", "2023-08-09"]] };
+    const { stocks } = await build("2026-12-23", { bonds });
+    const [ntpc, hdfc, sbin] = ["NTPC", "HDFCBANK", "SBIN"].map((symbol) => toDailyBars(stocks[symbol]));
+    expect(ntpc.some(({ date }) => date >= "2022-03-14" && date <= "2023-08-24")).toBe(false);
+    expect(hdfc).toHaveLength(sbin.length - 18);
+    expect(adjustBars(ntpc, stocks.NTPC.actions)).toEqual({ bars: ntpc, notes: [] });
+    expect(afterLastHole(ntpc)[0].date).toBe("2023-08-25");
+    expect(afterLastHole(hdfc)).toEqual(hdfc);
+  }, 20_000);
+
   it("keeps what it has when NSE refuses, and carries on later", async () => {
     const first = await build("2026-12-23", {}, 300);
     expect(first.outcome).toBeInstanceOf(NseRefusedError);
@@ -101,9 +113,9 @@ describe("five-year archive", () => {
   }, 20_000);
 });
 
-describe("joining the archive with newer prices", () => {
-  const bar = (date: string, price: number, volume = 100): DailyBar => ({ date, open: price, high: price, low: price, close: price, volume });
+const bar = (date: string, price: number, volume = 100): DailyBar => ({ date, open: price, high: price, low: price, close: price, volume });
 
+describe("joining the archive with newer prices", () => {
   it("scales the archive after a later split", () => {
     const archive = [bar("2026-12-14", 90), bar("2026-12-15", 100), bar("2026-12-16", 110)];
     const recent = [bar("2026-12-15", 50, 200), bar("2026-12-16", 55, 200), bar("2026-12-17", 56, 210)];
@@ -120,5 +132,16 @@ describe("joining the archive with newer prices", () => {
     const recent = [bar("2026-12-16", 110)];
     expect(joinBars([bar("2026-12-14", 90)], recent)).toEqual(recent);
     expect(joinBars([], recent)).toEqual(recent);
+  });
+});
+
+describe("afterLastHole", () => {
+  it("starts a stock after its last long hole, and passes over short ones", () => {
+    // HDFC Bank lacked four weeks in 2023; NTPC lacked more than a year, and then again some months.
+    const dates = ["2022-02-01", "2023-08-25", "2023-08-28", "2024-03-14", "2024-03-15", "2024-04-12", "2024-04-15"];
+    const bars = dates.map((date) => bar(date, 100));
+    expect(afterLastHole(bars).map(({ date }) => date)).toEqual(dates.slice(3));
+    expect(afterLastHole(bars.slice(3))).toEqual(bars.slice(3));
+    expect(afterLastHole([])).toEqual([]);
   });
 });

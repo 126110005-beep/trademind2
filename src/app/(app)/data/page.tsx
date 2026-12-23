@@ -117,6 +117,11 @@ export default async function DataPage() {
         </li>
         <li>Prices are from NSE. BSE prices are not included.</li>
         <li>
+          On some days NSE&apos;s free server gives the price of a company&apos;s bond or warrant instead of its share. Those
+          days count as days without trading. After more than a month of them, strategy tests only use the stock from
+          then on.
+        </li>
+        <li>
           NSE offers this data for information and learning. It must not be used for real-time trading or in a commercial
           product.
         </li>

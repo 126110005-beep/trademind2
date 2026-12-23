@@ -378,7 +378,7 @@ function Trades({ trades, total }: { trades: Trade[]; total: number }) {
 }
 
 function Cautions({ result, strategy }: { result: BacktestReply; strategy: Strategy }) {
-  const { counts, late, missing, warmUp, from, asked, status } = result;
+  const { counts, held, late, missing, warmUp, from, asked, status } = result;
   const names = (symbols: string[]) => (symbols.length > 4 ? `${symbols.slice(0, 4).join(", ")} and ${symbols.length - 4} more` : symbols.join(", "));
   const notes = [
     status === "SAMPLE" && "These are sample prices that end in April 2021. Only the way the test works can be judged from them.",
@@ -389,7 +389,8 @@ function Cautions({ result, strategy }: { result: BacktestReply; strategy: Strat
       `Prices here only go back to ${formatDate(from)}, so the test is shorter than the ${strategy.years === 1 ? "year" : `${strategy.years} years`} you asked for.`,
     warmUp.needed > warmUp.available &&
       `The rules need ${warmUp.needed} trading days of prices, and only ${warmUp.available} came before the test. The first signals are late.`,
-    late.length > 0 && `${names(late.map(({ symbol }) => symbol))} ${late.length === 1 ? "has" : "have"} no prices for the first part of the test.`,
+    late.length > 0 &&
+      `Complete prices start later than the test for ${names(late.map((stock) => `${stock.symbol} (${formatDate(stock.from)})`))}. The rules can only buy ${late.length === 1 ? "it" : "them"} from then on${held ? `, and the comparison leaves ${late.length === 1 ? "it" : "them"} out` : ""}.`,
     missing.length > 0 && `There are no prices for ${names(missing)}.`,
     counts.crowded > 0 &&
       `${count(counts.crowded, "buy signal")} ${counts.crowded === 1 ? "was" : "were"} passed over because all ${strategy.positions} places were taken. The most traded stocks went first.`,

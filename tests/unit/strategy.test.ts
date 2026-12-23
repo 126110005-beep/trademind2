@@ -221,6 +221,18 @@ describe("backtest", () => {
     expect(result.missing).toEqual(["WIPRO"]);
   });
 
+  it("buys a stock for the comparison on its next price when the first day has none", () => {
+    // TCS doubles after its purchase on the third day, SBIN never moves, and INFY starts too late.
+    const past = history({
+      SBIN: [flat(100), flat(100), flat(100), flat(100)],
+      TCS: [flat(80), null, [100, 100, 100, 100], flat(200)],
+      INFY: [null, null, flat(10), flat(90)],
+    });
+    const { held, late } = runBacktest(past, plan({ stocks: { in: "chosen", symbols: ["SBIN", "TCS", "INFY"] } }));
+    expect(held!.at(-1)! / 10_000).toBeCloseTo(1.5, 2);
+    expect(late.map(({ symbol }) => symbol)).toEqual(["INFY"]);
+  });
+
   it("waits with an order while a stock does not trade", () => {
     const result = runBacktest(
       history({ SBIN: [flat(100), flat(102), flat(104), flat(100), null, flat(95), flat(95)], TCS: Array.from({ length: 7 }, () => flat(1)) }),

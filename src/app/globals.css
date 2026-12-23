@@ -1,0 +1,185 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+/*
+ * Green and red are reserved for market direction. Blue marks anything interactive.
+ * Hex values only: the 3D scene reads these variables too.
+ */
+:root {
+  color-scheme: light;
+  --bg: #eef2f7;
+  --bg-deep: #dfe6ef;
+  --surface: #ffffff;
+  --surface-2: #f5f8fb;
+  --ink: #101c2e;
+  --ink-2: #42526a;
+  --ink-3: #5b6a80;
+  --line: #d0d9e5;
+  --line-strong: #8696ac;
+  --accent: #1d5fd0;
+  --accent-ink: #ffffff;
+  --up: #0a7d54;
+  --down: #c42f3d;
+  --sample: #8a5a00;
+  --scene-up: #17a673;
+  --scene-down: #e0525d;
+  --scene-low: #c3cedc;
+  --scene-crest: #0c2036;
+  --scene-grid: #a9b7c9;
+  --glass: rgb(255 255 255 / 0.78);
+  --shadow: 0 12px 32px -12px rgb(16 28 46 / 0.28);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0b1422;
+  --bg-deep: #101d31;
+  --surface: #121e30;
+  --surface-2: #17263b;
+  --ink: #e9eff8;
+  --ink-2: #aab7ca;
+  --ink-3: #8593a9;
+  --line: #22324a;
+  --line-strong: #5a6c88;
+  --accent: #7aaefc;
+  --accent-ink: #0b1422;
+  --up: #38c793;
+  --down: #f4727c;
+  --sample: #e8b04a;
+  --scene-up: #22b583;
+  --scene-down: #e4545f;
+  --scene-low: #22324a;
+  --scene-crest: #f0f6ff;
+  --scene-grid: #33486a;
+  --glass: rgb(15 26 43 / 0.76);
+  --shadow: 0 16px 40px -12px rgb(3 8 16 / 0.7);
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-bg: var(--bg);
+  --color-bg-deep: var(--bg-deep);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-up: var(--up);
+  --color-down: var(--down);
+  --color-sample: var(--sample);
+  --font-sans: var(--font-archivo), var(--font-rupee), system-ui, sans-serif;
+  --radius-control: 8px;
+  --radius-panel: 12px;
+  --ease-out: cubic-bezier(0.22, 0.8, 0.3, 1);
+}
+
+@layer base {
+  html {
+    background: var(--bg);
+    scrollbar-color: var(--line-strong) transparent;
+    -webkit-tap-highlight-color: transparent;
+  }
+  body {
+    min-height: 100dvh;
+    color: var(--ink);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.55;
+    /* Archivo's space is narrow and kerned tighter still after some letters, such as "k". */
+    word-spacing: 0.05em;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+    font-weight: 640;
+    line-height: 1.12;
+    letter-spacing: -0.015em;
+  }
+  p {
+    text-wrap: pretty;
+  }
+  button,
+  [role="option"],
+  label:has(input[type="radio"]) {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--accent);
+    color: var(--accent-ink);
+  }
+}
+
+/* Digits that line up in columns, in a slightly narrower width. */
+@utility num {
+  font-variant-numeric: tabular-nums lining-nums;
+  font-stretch: 92%;
+}
+@utility ticker {
+  font-stretch: 86%;
+  font-weight: 620;
+  letter-spacing: 0.01em;
+}
+@utility panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-panel);
+}
+/* Only for things that float over the terrain. */
+@utility glass {
+  background: var(--glass);
+  border: 1px solid color-mix(in srgb, var(--line-strong) 45%, transparent);
+  border-radius: var(--radius-panel);
+  backdrop-filter: blur(14px) saturate(1.3);
+  box-shadow: var(--shadow);
+}
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+@utility skeleton {
+  border-radius: 6px;
+  background: linear-gradient(100deg, var(--surface-2) 30%, var(--line) 50%, var(--surface-2) 70%) 0 0 / 220% 100%;
+  animation: sweep 1.6s linear infinite;
+}
+
+@keyframes sweep {
+  to {
+    background-position: -220% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Sidebar width is chosen before first paint, so it never jumps. */
+:root {
+  --sidebar: 15rem;
+}
+[data-sidebar="collapsed"] {
+  --sidebar: 4rem;
+}

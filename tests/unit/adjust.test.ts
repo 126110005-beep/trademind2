@@ -1,0 +1,37 @@
+import { describe, expect, it } from "vitest";
+import { adjustBars, type DailyBar } from "@/lib/market/adjust";
+
+const bar = (date: string, open: number, close: number, volume = 100): DailyBar => ({ date, open, close, volume });
+
+describe("adjustBars", () => {
+  it("scales prices and volume before a split", () => {
+    const { bars, notes } = adjustBars(
+      [bar("2026-01-01", 1000, 1000), bar("2026-01-02", 100, 102)],
+      [{ exDate: "2026-01-02", actionType: "SPLIT", purpose: "Split 10 to 1", adjustmentFactor: 0.1 }],
+    );
+    expect(bars[0]).toMatchObject({ close: 100, volume: 1000 });
+    expect(bars[1]).toMatchObject({ close: 102, volume: 100 });
+    expect(notes).toHaveLength(1);
+  });
+
+  it("treats a demerger reset as a price reset, not a crash", () => {
+    // Vedanta, 30 April 2026: NSE lists the demerger with a factor of 1.
+    const { bars, notes } = adjustBars(
+      [bar("2026-04-29", 745, 773.6), bar("2026-04-30", 289.5, 271.55)],
+      [{ exDate: "2026-04-30", actionType: "OTHER", purpose: "Demerger", adjustmentFactor: 1 }],
+    );
+    expect(bars[0].close).toBeCloseTo(289.5);
+    expect(bars[0].volume).toBe(100);
+    expect(notes[0]).toContain("Demerger on 30 Apr 2026");
+    expect(notes[0]).toContain("₹773.60 to ₹289.50");
+  });
+
+  it("leaves dividends and genuine bad days alone", () => {
+    const { bars, notes } = adjustBars(
+      [bar("2026-01-01", 100, 100), bar("2026-01-02", 89, 85)],
+      [{ exDate: "2026-01-02", actionType: "DIVIDEND", purpose: "Dividend", adjustmentFactor: 1 }],
+    );
+    expect(bars[0].close).toBe(100);
+    expect(notes).toHaveLength(0);
+  });
+});

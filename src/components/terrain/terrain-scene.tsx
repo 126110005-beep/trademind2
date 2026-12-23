@@ -1,62 +1,29 @@
 "use client";
 
-import { CameraControls, CameraControlsImpl } from "@react-three/drei";
-import { Canvas, useFrame, useThree } from "@react-three/fiber";
-import { useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref, type RefObject } from "react";
-import { PerspectiveCamera, Raycaster, Vector2, Vector3 } from "three";
+import type { CameraControlsImpl } from "@react-three/drei";
+import { Canvas, useThree } from "@react-three/fiber";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { Vector3, type PerspectiveCamera } from "three";
 import { formatDate, formatMonth, formatPercent } from "@/lib/format";
 import type { SectorId } from "@/lib/market/types";
 import type { TerrainFrame } from "@/lib/market/terrain";
 import { cx } from "@/lib/cx";
-import { frameTerrain, type Insets } from "./camera";
+import { fitView, FOV, type CameraPose, type Insets } from "../scene/camera";
+import { CameraRig } from "../scene/camera-rig";
+import { useScenePointer } from "../scene/use-scene-pointer";
+import type { SceneProps } from "../scene/use-stage";
+import { followWithCard, project, useSteadyFrame, type Size } from "../scene/use-steady-frame";
+import { terrainOutline } from "./camera";
 import { buildGuides } from "./guides";
 import { crestOf, HEIGHT, layoutScene, pickRidge, timeToX, WIDTH, type SceneLayout } from "./layout";
-import { RidgeField, steadyDelta, type SceneColours } from "./ridge-field";
+import { RidgeField } from "./ridge-field";
 import type { Spot } from "./types";
 
-const FOV = 30;
-const TILT_SPEED = 0.6;
-const { ACTION } = CameraControlsImpl;
-
-class SteadyControls extends CameraControlsImpl {
-  private moving = false;
-  update(seconds: number) {
-    this.moving = super.update(steadyDelta(seconds, this.moving));
-    return this.moving;
-  }
-}
-
-export interface TerrainHandle {
-  rotate(degrees: number): void;
-  zoom(direction: 1 | -1): void;
-  reset(): void;
-}
-
-interface Props {
-  ref: Ref<TerrainHandle>;
+interface Props extends SceneProps<Spot> {
   frame: TerrainFrame;
-  colours: SceneColours;
-  insets: Insets;
-  /** The stock under the pointer or keyboard cursor. */
-  spot: Spot | null;
-  /** The stock the camera should move to, if any. */
-  selected: string | null;
-  animate: boolean;
-  /** Dragging moves the view instead of turning it. */
-  panMode: boolean;
-  /** Fills the window, so scrolling and vertical swipes can belong to the scene. */
-  expanded: boolean;
-  card: RefObject<HTMLElement | null>;
   marker: RefObject<HTMLElement | null>;
-  onPoint: (spot: Spot | null) => void;
-  onPick: (spot: Spot, pointer: string) => void;
-  /** Clicked beside the ridges. */
-  onClear: () => void;
   onSector: (sector: SectorId) => void;
   onSelect: (symbol: string) => void;
-  onReady: () => void;
-  /** Plain scrolling over the terrain scrolls the page; this lets the parent explain how to zoom. */
-  onPlainWheel: () => void;
 }
 
 export default function TerrainScene(props: Props) {
@@ -92,7 +59,6 @@ function Stage(props: StageProps) {
   const controls = useRef<CameraControlsImpl>(null);
   const invalidate = useThree((state) => state.invalidate);
   const size = useThree((state) => state.size);
-  const canvas = useThree((state) => state.gl.domElement);
 
   const [field] = useState(() => new RidgeField());
   useEffect(() => () => field.dispose(), [field]);
@@ -128,192 +94,61 @@ function Stage(props: StageProps) {
 
   // The resting view depends on what is shown and how much room there is.
   const home = useMemo(
-    () =>
-      frameTerrain(layout, frame.ticks, {
-        ...size,
-        fov: FOV,
-        insets,
-      }),
+    () => {
+      // A tall frame suits a steeper view, which also leaves room for every label.
+      const angle = size.width < 640 ? { azimuth: 0.36, elevation: 0.86 } : { azimuth: 0.44, elevation: 0.42 };
+      return fitView(terrainOutline(layout, frame.ticks), { ...size, insets, angle });
+    },
     [layout, frame.ticks, size, insets],
   );
-
-  const goHome = (smooth: boolean) => {
-    const { position: p, target: t } = home;
-    void controls.current?.setLookAt(p.x, p.y, p.z, t.x, t.y, t.z, smooth);
+  useEffect(() => {
     field.setHaze(home.distance * 0.85, home.distance * 1.6);
     invalidate();
-  };
-  const placed = useRef(false);
+  }, [field, home, invalidate]);
 
-  useEffect(() => {
-    const rig = controls.current;
-    if (!rig) return;
-    rig.minDistance = home.distance * 0.18;
-    rig.maxDistance = home.distance * 1.7;
+  // A chosen ridge is seen from the front and a little above, at its recent end.
+  const close = useMemo((): CameraPose | null => {
     const ridge = selected ? layout.ridges.find(({ row }) => row.stock.symbol === selected) : undefined;
-    if (!ridge) {
-      goHome(placed.current && animateRef.current);
-      placed.current = true;
-      return;
-    }
-    // Glide to the ridge's recent end, seen from the front and a little above.
+    if (!ridge) return null;
     const [x, y, z] = crestOf(layout, ridge, Math.round((layout.points - 1) * 0.72));
     const reach = home.distance * 0.42;
     // On small screens the card covers the lower part, so the ridge moves up.
     const drop = size.width < 768 ? reach * 0.17 : 0;
-    const aim = y * 0.6 - drop;
-    void rig.setLookAt(x + reach * 0.34, y + reach * 0.42 - drop, z + reach * 0.86, x, aim, z, animateRef.current);
-    invalidate();
-    // goHome only reads values that are already listed.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [home, selected, layout, size.width, invalidate]);
-
-  useEffect(() => {
-    const rig = controls.current;
-    if (!rig) return;
-    rig.mouseButtons.left = panMode ? ACTION.TRUCK : ACTION.ROTATE;
-    rig.mouseButtons.right = panMode ? ACTION.ROTATE : ACTION.TRUCK;
-    rig.touches.one = panMode ? ACTION.TOUCH_TRUCK : ACTION.TOUCH_ROTATE;
-    rig.touches.two = ACTION.TOUCH_DOLLY_TRUCK;
-    rig.touches.three = ACTION.TOUCH_TRUCK;
-  }, [panMode]);
-
-  useImperativeHandle(
-    ref,
-    () => ({
-      rotate: (degrees) => {
-        void controls.current?.rotate((degrees * Math.PI) / 180, 0, animateRef.current);
-        invalidate();
-      },
-      zoom: (direction) => {
-        const rig = controls.current;
-        if (!rig) return;
-        void rig.dollyTo(rig.distance * (direction > 0 ? 0.76 : 1.32), animateRef.current);
-        invalidate();
-      },
-      reset: () => goHome(animateRef.current),
-    }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [home, invalidate],
-  );
+    return {
+      position: new Vector3(x + reach * 0.34, y + reach * 0.42 - drop, z + reach * 0.86),
+      target: new Vector3(x, y * 0.6 - drop, z),
+    };
+  }, [home, selected, layout, size.width]);
 
   return (
     <>
       <primitive object={field.mesh} />
       <primitive object={guides.group} />
-      <CameraControls
-        ref={controls}
-        impl={SteadyControls}
-        domElement={canvas}
-        makeDefault
-        smoothTime={0.28}
-        draggingSmoothTime={0.07}
-        minPolarAngle={0.12}
-        maxPolarAngle={1.5}
-        azimuthRotateSpeed={0.7}
-        polarRotateSpeed={TILT_SPEED}
-        dollySpeed={0.6}
-      />
+      <CameraRig ref={ref} controls={controls} home={home} close={close} animate={animate} panMode={panMode} />
       <Pointer {...props} controls={controls} />
       <Ticker {...props} field={field} guides={guides} />
     </>
   );
 }
 
-/** Hover, click and tap. Uses the drawn heights directly instead of three.js raycasting. */
-function Pointer({
-  layout,
-  expanded,
-  controls,
-  onPoint,
-  onPick,
-  onClear,
-  onPlainWheel,
-}: StageProps & { controls: RefObject<CameraControlsImpl | null> }) {
-  const camera = useThree((state) => state.camera);
-  const canvas = useThree((state) => state.gl.domElement);
-  const latest = useRef({ layout, expanded, onPoint, onPick, onClear, onPlainWheel });
-  useEffect(() => {
-    latest.current = { layout, expanded, onPoint, onPick, onClear, onPlainWheel };
-  });
-
-  useEffect(() => {
-    const raycaster = new Raycaster();
-    let pressed: { x: number; y: number; type: string } | null = null;
-    let queued = 0;
-
-    const pick = (event: MouseEvent): Spot | null => {
-      const box = canvas.getBoundingClientRect();
-      const x = ((event.clientX - box.left) / box.width) * 2 - 1;
-      const y = 1 - ((event.clientY - box.top) / box.height) * 2;
-      raycaster.setFromCamera(new Vector2(x, y), camera);
-      const hit = pickRidge(latest.current.layout, raycaster.ray.origin, raycaster.ray.direction);
+/** Uses the drawn heights directly instead of three.js raycasting. */
+function Pointer({ layout, controls, ...rest }: StageProps & { controls: RefObject<CameraControlsImpl | null> }) {
+  const { expanded, onPoint, onPick, onClear, onPlainWheel } = rest;
+  useScenePointer<Spot>(controls, {
+    pick: (ray) => {
+      const hit = pickRidge(layout, ray.origin, ray.direction);
       return hit && { symbol: hit.ridge.row.stock.symbol, index: hit.index };
-    };
-
-    const onMove = (event: PointerEvent) => {
-      if (event.pointerType === "touch" || event.buttons !== 0) return;
-      cancelAnimationFrame(queued);
-      queued = requestAnimationFrame(() => {
-        const spot = pick(event);
-        canvas.style.cursor = spot ? "pointer" : "grab";
-        latest.current.onPoint(spot);
-      });
-    };
-    const onLeave = (event: PointerEvent) => {
-      if (event.pointerType === "touch") return;
-      cancelAnimationFrame(queued);
-      latest.current.onPoint(null);
-    };
-    const onDown = (event: PointerEvent) => {
-      // A vertical swipe inside the page is for scrolling, so it must not tilt the terrain as well.
-      const swipe = event.pointerType === "touch" && !latest.current.expanded;
-      if (controls.current) controls.current.polarRotateSpeed = swipe ? 0 : TILT_SPEED;
-      pressed = event.isPrimary && event.button === 0 ? { x: event.clientX, y: event.clientY, type: event.pointerType } : null;
-    };
-    // Not "pointerup": the card can appear under the finger, and the click that follows would open its link.
-    const onClick = (event: MouseEvent) => {
-      const start = pressed;
-      pressed = null;
-      if (!start) return;
-      // More than a few pixels is a drag, not a click.
-      if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > 6) return;
-      const spot = pick(event);
-      if (spot) latest.current.onPick(spot, start.type);
-      else latest.current.onClear();
-    };
-    const onWheel = (event: WheelEvent) => {
-      const rig = controls.current;
-      if (!rig) return;
-      const zooms = latest.current.expanded || event.ctrlKey || event.metaKey;
-      rig.mouseButtons.wheel = zooms ? ACTION.DOLLY : ACTION.NONE;
-      if (!zooms) latest.current.onPlainWheel();
-    };
-
-    canvas.addEventListener("pointermove", onMove);
-    canvas.addEventListener("pointerleave", onLeave);
-    canvas.addEventListener("pointerdown", onDown, { capture: true });
-    canvas.addEventListener("click", onClick);
-    // Runs before the camera controls see the event.
-    canvas.addEventListener("wheel", onWheel, { capture: true, passive: true });
-    return () => {
-      cancelAnimationFrame(queued);
-      canvas.removeEventListener("pointermove", onMove);
-      canvas.removeEventListener("pointerleave", onLeave);
-      canvas.removeEventListener("pointerdown", onDown, { capture: true });
-      canvas.removeEventListener("click", onClick);
-      canvas.removeEventListener("wheel", onWheel, { capture: true });
-    };
-  }, [camera, canvas, controls]);
-
+    },
+    expanded,
+    onPoint,
+    onPick,
+    onClear,
+    onPlainWheel,
+  });
   return null;
 }
 
-/**
- * Draws the scene and keeps the HTML labels attached to it. A frame is only sent once the GPU has
- * finished the last one. Otherwise a slow GPU builds up a queue, which shows as input lag and as a
- * freeze when the page is left.
- */
+/** Draws the scene and keeps the HTML labels attached to it. */
 function Ticker({
   field,
   guides,
@@ -326,54 +161,13 @@ function Ticker({
   marker,
   onSlow,
 }: StageProps & { field: RidgeField; guides: ReturnType<typeof buildGuides> }) {
-  const slowFrames = useRef(0);
-  const inFlight = useRef<{ fence: WebGLSync; since: number } | null>(null);
-  const waited = useRef(0);
-
-  useFrame(({ gl, scene, camera, size, invalidate }, delta) => {
-    const context = gl.getContext() as WebGL2RenderingContext;
-    const seconds = waited.current + delta;
-    if (inFlight.current) {
-      const { fence, since } = inFlight.current;
-      const done = context.getSyncParameter(fence, context.SYNC_STATUS) === context.SIGNALED;
-      if (!done && performance.now() - since < 2000) {
-        waited.current = seconds;
-        invalidate();
-        return;
-      }
-      context.deleteSync(fence);
-      inFlight.current = null;
-    }
-    waited.current = 0;
-    // The controls just moved the camera. Without this the labels would trail it by a frame.
-    camera.updateMatrixWorld();
-
+  useSteadyFrame(({ camera, size, invalidate }, seconds) => {
     if (field.step(seconds, animate)) invalidate();
     guides.faceCamera(camera.position.z);
-
-    // Consecutive slow frames mean the device is struggling, so draw fewer pixels.
-    if (seconds > 0.034 && seconds < 0.6) slowFrames.current += 1;
-    else slowFrames.current = Math.max(0, slowFrames.current - 1);
-    if (slowFrames.current === 25) onSlow();
-
     placeLabels(camera as PerspectiveCamera, size, layout, labels, insets.heading);
     placeCard(camera as PerspectiveCamera, size, layout, spot, card.current, marker.current);
-
-    gl.render(scene, camera);
-    const fence = context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE, 0);
-    if (fence) inFlight.current = { fence, since: performance.now() };
-    context.flush();
-    // A priority above zero hands drawing over from React Three Fiber to this function.
-  }, 1);
+  }, onSlow);
   return null;
-}
-
-type Size = { width: number; height: number };
-const point = new Vector3();
-
-function project(camera: PerspectiveCamera, size: Size, x: number, y: number, z: number) {
-  point.set(x, y, z).project(camera);
-  return { x: ((point.x + 1) / 2) * size.width, y: ((1 - point.y) / 2) * size.height, visible: point.z < 1 };
 }
 
 function placeLabels(
@@ -436,12 +230,7 @@ function placeCard(
     marker.style.visibility = at.visible ? "visible" : "hidden";
     marker.style.transform = `translate3d(${at.x}px, ${at.y}px, 0)`;
   }
-  // Below 768px the card is docked with CSS instead.
-  if (!card || size.width < 768) return;
-  const { offsetWidth: width, offsetHeight: height } = card;
-  const left = at.x + 24 + width < size.width - 72 ? at.x + 24 : at.x - 24 - width;
-  const top = Math.min(Math.max(at.y - height - 16, 12), size.height - height - 12);
-  card.style.transform = `translate3d(${Math.round(Math.max(left, 12))}px, ${Math.round(top)}px, 0)`;
+  followWithCard(card, size, at);
 }
 
 /** Four or five evenly spaced positions, always including the first and last. */

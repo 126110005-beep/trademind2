@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import type { SectorId } from "@/lib/market/types";
 import { SECTORS, sectorName, stockPath } from "@/lib/market/universe";
-import { NAV_ITEMS } from "./nav-items";
+import type { navItems } from "./nav-items";
 import { setTheme, useTheme } from "./preferences";
 
 export interface SearchStock {
@@ -20,7 +20,7 @@ const item =
 const group =
   "p-1.5 [&_[cmdk-group-heading]]:px-3 [&_[cmdk-group-heading]]:py-2 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:text-ink-3";
 
-export function StockSearch({ stocks }: { stocks: SearchStock[] }) {
+export function StockSearch({ stocks, pages }: { stocks: SearchStock[]; pages: ReturnType<typeof navItems> }) {
   const [open, setOpen] = useState(false);
   const router = useRouter();
   const theme = useTheme();
@@ -48,7 +48,7 @@ export function StockSearch({ stocks }: { stocks: SearchStock[] }) {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="flex h-10 items-center gap-2.5 rounded-control border border-line bg-surface px-3 text-sm text-ink-2 transition-colors hover:border-line-strong hover:text-ink max-sm:size-10 max-sm:justify-center max-sm:border-transparent max-sm:bg-transparent max-sm:px-0 sm:w-56"
+        className="flex h-10 items-center gap-2.5 rounded-control border border-line bg-surface px-3 text-sm text-ink-2 transition-colors hover:border-line-strong hover:text-ink max-sm:size-10 max-sm:justify-center max-sm:border-transparent max-sm:bg-transparent max-sm:px-0 sm:w-56 lg:w-44 xl:w-56"
       >
         <Search aria-hidden className="size-4 max-sm:size-[18px]" />
         <span className="max-sm:sr-only">Search stocks</span>
@@ -100,7 +100,7 @@ export function StockSearch({ stocks }: { stocks: SearchStock[] }) {
             ))}
           </Command.Group>
           <Command.Group heading="Go to" className={group}>
-            {NAV_ITEMS.map(({ href, label, icon: Icon }) => (
+            {pages.map(({ href, label, icon: Icon }) => (
               <Command.Item key={href} value={`page-${label}`} onSelect={run(() => router.push(href))} className={item}>
                 <Icon aria-hidden />
                 {label}

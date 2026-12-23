@@ -4,14 +4,17 @@ import { SectorSpread } from "@/components/landing/sector-spread";
 import { TerrainExperience } from "@/components/terrain/terrain-experience";
 import { getMarketDataset } from "@/lib/market/service";
 import { stampOf, summarise } from "@/lib/market/summary";
+import { accountsEnabled } from "@/lib/supabase/config";
 
 const BUILT = [
   ["Market terrain", "Turn, zoom and filter it, or switch to the flat view."],
-  ["Stock pages", "Price history, returns over five periods and sector peers for every tracked stock."],
+  ["Sector bubbles", "Every stock sized by its market cap or its trading, grouped by sector."],
+  ["Dashboard", "Indices, the biggest movers and how the sectors compare."],
+  ["Stock pages", "Candlestick chart, moving averages, returns over five periods and sector peers."],
   ["Stock table", "Sort and filter all tracked stocks by return, volume or sector."],
+  ...(accountsEnabled ? [["Accounts and watchlists", "Free. Your lists follow you to every device you sign in on."]] : []),
 ];
 const NEXT = [
-  ["Accounts, watchlists and candlestick charts", "Saved to your own profile."],
   ["Strategy builder and backtesting", "Rules without code, tested with trading costs included."],
   ["Paper trading, scanner and alerts", "Simulated orders only."],
   ["AI assistant and strategy marketplace", "Last, once the tools they rely on exist."],

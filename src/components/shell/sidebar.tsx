@@ -7,14 +7,14 @@ import { useState } from "react";
 import { cx } from "@/lib/cx";
 import type { SectorId } from "@/lib/market/types";
 import { SECTORS } from "@/lib/market/universe";
-import { isActive, NAV_ITEMS } from "./nav-items";
+import { isActive, navItems } from "./nav-items";
 import { setSidebarCollapsed, useSidebarCollapsed } from "./preferences";
 
 const row =
   "flex h-10 items-center gap-3 rounded-control px-3 text-sm text-ink-2 transition-colors hover:bg-surface-2 hover:text-ink aria-[current=page]:bg-surface-2 aria-[current=page]:text-ink [&_svg]:size-[18px] [&_svg]:shrink-0";
 
 /** Desktop navigation for app pages. Phones use the menu in the header. */
-export function Sidebar({ sectors }: { sectors: SectorId[] }) {
+export function Sidebar({ sectors, accounts }: { sectors: SectorId[]; accounts: boolean }) {
   const pathname = usePathname();
   const params = useSearchParams();
   const collapsed = useSidebarCollapsed();
@@ -24,7 +24,7 @@ export function Sidebar({ sectors }: { sectors: SectorId[] }) {
   return (
     <aside className="sticky top-14 flex h-[calc(100dvh-3.5rem)] w-(--sidebar) shrink-0 flex-col border-r border-line p-3 transition-[width] duration-200 ease-out max-md:hidden">
       <nav aria-label="Workspace" className="flex min-h-0 flex-col gap-1 overflow-y-auto">
-        {NAV_ITEMS.map(({ href, label, icon: Icon }) => (
+        {navItems(accounts).map(({ href, label, icon: Icon }) => (
           <div key={href} className="flex flex-col gap-1">
             <div className="relative">
               <Link

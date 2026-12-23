@@ -46,6 +46,9 @@ next-env.d.ts
 # keep the template
 !.env.example
 
+# local Supabase data
+/supabase/.temp/
+
 # tests
 /test-results/
 /playwright-report/

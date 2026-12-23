@@ -17,6 +17,8 @@ const DAY = 86_400_000;
 interface Bar {
   date: string;
   open: number;
+  high: number;
+  low: number;
   close: number;
   volume: number;
 }
@@ -34,7 +36,15 @@ function generated(symbol: string): Bar[] {
     if (weekday === 0 || weekday === 6) continue;
     const open = price;
     price *= 1 + drift + (random() - 0.5) * 0.03;
-    bars.push({ date: iso(time), open, close: Number(price.toFixed(2)), volume: Math.round(1e6 * (0.5 + random())) });
+    const [top, bottom] = [Math.max(open, price), Math.min(open, price)];
+    bars.push({
+      date: iso(time),
+      open: Number(open.toFixed(2)),
+      high: Number((top * (1 + random() * 0.01)).toFixed(2)),
+      low: Number((bottom * (1 - random() * 0.01)).toFixed(2)),
+      close: Number(price.toFixed(2)),
+      volume: Math.round(1e6 * (0.5 + random())),
+    });
   }
   return bars;
 }
@@ -48,7 +58,14 @@ function fromCsv(folder: string, symbol: string): Bar[] {
     .slice(1)
     .map((line) => line.split(","))
     .filter((cells) => cells[0] >= "2025-06-01")
-    .map(([date, open, , , close, volume]) => ({ date, open: +open, close: +close, volume: +volume }));
+    .map(([date, open, high, low, close, volume]) => ({
+      date,
+      open: +open,
+      high: +high,
+      low: +low,
+      close: +close,
+      volume: +volume,
+    }));
 }
 
 const memory = new Map<string, Bar[]>();
@@ -77,12 +94,31 @@ function answer(tool: string, args: Arguments, { unknown = [], end: newest = END
     const quotes = (args.symbols ?? []).filter((symbol) => !unknown.includes(symbol)).map((symbol) => ({ symbol, date: newest }));
     return { count: quotes.length, quotes };
   }
+  if (tool === "get_index_history" || tool === "cm_get_index_quote") {
+    const name = args.indexName;
+    const bars = barsFor(name).filter((bar) => bar.date <= newest);
+    if (tool === "cm_get_index_quote") {
+      const { date, close } = bars[bars.length - 1];
+      const [year, month, day] = date.split("-");
+      const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+      const timeVal = `${day}-${months[Number(month) - 1]}-${year} 15:50`;
+      return { index: { indexName: name, last: close, previousClose: bars[bars.length - 2].close, timeVal } };
+    }
+    const end = args.endDate < newest ? args.endDate : newest;
+    const start = iso(Date.parse(end) - (args.months ?? 1) * 30.4 * DAY);
+    const data = bars.filter((bar) => bar.date >= start && bar.date <= end).map((bar) => ({ ...bar, indexName: name }));
+    return { index: name, data, next_end_date: iso(Date.parse(start) - DAY) };
+  }
   const { symbol } = args;
   if (unknown.includes(symbol)) return { error: `Symbol not found: ${symbol}` };
   const splitOn = splits[symbol];
   const bars = barsFor(symbol)
     .filter((bar) => bar.date <= newest)
-    .map((bar) => (splitOn && bar.date < splitOn ? { ...bar, open: bar.open * 2, close: bar.close * 2 } : bar));
+    .map((bar) => 
+      splitOn && bar.date < splitOn
+        ? { ...bar, open: bar.open * 2, high: bar.high * 2, low: bar.low * 2, close: bar.close * 2 }
+        : bar,
+    );
   if (tool === "get_stock_history") {
     const end = args.endDate < newest ? args.endDate : newest;
     const start = iso(Date.parse(end) - (args.months ?? 3) * 30.4 * DAY);
@@ -107,6 +143,9 @@ function answer(tool: string, args: Arguments, { unknown = [], end: newest = END
       stock: {
         symbol,
         lastTradedPrice: last.close,
+        openPrice: last.open,
+        highPrice: last.high,
+        lowPrice: last.low,
         preClosePrice: bars[bars.length - 2].close,
         volume: last.volume,
         latestTimestamp: `${last.date} 16:00:27`,

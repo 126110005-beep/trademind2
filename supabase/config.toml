@@ -1,0 +1,30 @@
+# Local stand-in for Supabase, started with "npm run db". It is never deployed.
+# The hosted project is set up in its dashboard; see README.md.
+
+[api]
+port = 54321
+
+[db]
+driver = "pglite"
+url = "supabase/.temp/data"
+
+[db.migrations]
+schema_paths = []
+
+[db.seed]
+enabled = false
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000/**", "http://127.0.0.1:4100/**"]
+jwt_secret = "only-for-local-use-0123456789-abcdefghijklmnopqrstuvwxyz"
+jwt_expiry = 3600
+enable_signup = true
+minimum_password_length = 8
+# The Supabase CLI's published default for local projects, not a secret.
+publishable_key = "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH"
+
+[auth.email]
+# Emails are printed in the terminal instead of being sent.
+enable_confirmations = true

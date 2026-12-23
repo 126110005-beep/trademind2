@@ -11,6 +11,9 @@ import {
   ShaderMaterial,
   Vector3,
 } from "three";
+import type { SceneColours } from "../scene/colours";
+import { toRgb } from "../scene/to-rgb";
+import { steadyDelta } from "../scene/use-steady-frame";
 import { SLOT_COUNT, timeToX, type SceneLayout } from "./layout";
 
 /** Enough for six months of daily closes, the longest daily view. */
@@ -93,15 +96,6 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
-export interface SceneColours {
-  up: string;
-  down: string;
-  low: string;
-  crest: string;
-  grid: string;
-  background: string;
-}
-
 interface Pose {
   data: Float32Array;
   place: Float32Array;
@@ -115,18 +109,6 @@ function dataTexture(array: Float32Array): DataTexture {
   texture.magFilter = NearestFilter;
   return texture;
 }
-
-/** Colours are blended in display space, so hex values go to the shader unconverted. */
-export function toRgb(hex: string): Vector3 {
-  const value = parseInt(hex.trim().slice(1), 16);
-  return new Vector3((value >> 16) & 255, (value >> 8) & 255, value & 255).divideScalar(255);
-}
-
-/**
- * Frames are only drawn when something changes, so the first one after a pause reports the whole
- * pause as elapsed time. Later frames use the real time, so slow devices finish on schedule too.
- */
-export const steadyDelta = (seconds: number, moving: boolean) => Math.min(seconds, moving ? 0.25 : 1 / 60);
 
 /** All ridges in one instanced draw call, morphing between poses on the GPU. */
 export class RidgeField {

@@ -6,6 +6,12 @@ test("the main navigation reaches every page", async ({ page }) => {
   const nav = page.getByRole("navigation", { name: "Main" });
   await nav.getByRole("link", { name: "Stocks" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Stocks" })).toBeVisible();
+  await nav.getByRole("link", { name: "Dashboard" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Dashboard" })).toBeVisible();
+  await nav.getByRole("link", { name: "Sectors" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Which sectors are rising?" })).toBeVisible();
+  await nav.getByRole("link", { name: "Watchlists" }).click();
+  await expect(page).toHaveURL("/sign-in?next=%2Fwatchlists");
   await nav.getByRole("link", { name: "Data" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Data and methods" })).toBeVisible();
   await nav.getByRole("link", { name: "Terrain" }).click();
@@ -14,7 +20,7 @@ test("the main navigation reaches every page", async ({ page }) => {
 
 test("every internal link leads somewhere", async ({ page, request }) => {
   const links = new Set<string>();
-  for (const path of ["/", "/stocks", "/stocks/RELIANCE", "/data"]) {
+  for (const path of ["/", "/dashboard", "/sectors", "/stocks", "/stocks/RELIANCE", "/data", "/sign-in", "/sign-up", "/reset-password"]) {
     await page.goto(path);
     for (const href of await page.locator("a[href^='/']").evaluateAll((all) => all.map((a) => a.getAttribute("href")!)))
       links.add(href);
@@ -76,21 +82,58 @@ test("the stock table sorts and filters", async ({ page }) => {
   await expect(page).toHaveURL(/\/stocks\/.+/);
 });
 
-test("a stock page has a working chart, facts and peers", async ({ page }) => {
+test("a stock page has a working candlestick chart, facts and peers", async ({ page }) => {
   await page.goto("/stocks/M%26M");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mahindra & Mahindra");
   const readout = page.getByTestId("chart-readout");
   const chart = page.getByRole("slider");
+  await expect(chart.locator("canvas").first()).toBeVisible();
+  for (const part of ["open", "high", "low", "close", "Volume"]) await expect(readout).toContainText(part);
   const latest = await readout.innerText();
+
   await chart.focus();
-  await page.keyboard.press("Home");
+  await page.keyboard.press("ArrowLeft");
   await expect(readout).not.toHaveText(latest);
-  await expect(readout).toContainText("0.00%");
-  await page.getByRole("group", { name: "Period", exact: true }).getByText("1M", { exact: true }).click();
-  await expect(readout).toContainText("since");
+  const before = await readout.innerText();
+  await page.keyboard.press("Home");
+  await expect(readout).not.toHaveText(before);
+  await page.keyboard.press("Escape");
+  await expect(readout).toHaveText(latest, { useInnerText: true });
+
+  const picture = () => chart.screenshot().then((image) => image.toString("base64"));
+  // Every control redraws the chart.
+  for (const press of [
+    () => page.getByRole("group", { name: "Period", exact: true }).getByText("1M", { exact: true }).click(),
+    () => page.getByRole("button", { name: "20-day average" }).click(),
+    () => page.getByRole("group", { name: "Chart style" }).getByText("Line").click(),
+    () => page.getByRole("button", { name: "Zoom out" }).click(),
+    () => page.getByRole("button", { name: "Reset the chart" }).click(),
+    () => page.getByRole("group", { name: "Candle length" }).getByText("Weekly").click(),
+  ]) {
+    await page.mouse.move(0, 0);
+    const shown = await picture();
+    await press();
+    await page.mouse.move(0, 0);
+    await expect.poll(picture).not.toBe(shown);
+  }
+  await expect(page.getByRole("button", { name: "20-week average" })).toBeVisible();
+
   await chart.hover();
   await expect(readout).not.toHaveText(latest);
   await expect(page.getByRole("region", { name: /Others in Auto/ }).getByRole("listitem")).toHaveCount(5);
+});
+
+test("the dashboard compares stocks and sectors over a chosen period", async ({ page }) => {
+  await page.goto("/dashboard");
+  await expect(page.getByRole("region", { name: "Indices" }).getByRole("listitem")).toHaveCount(5);
+  await expect(page.getByRole("heading", { name: "Your watchlist goes here" })).toBeVisible();
+  const moves = page.getByRole("region", { name: "What moved" });
+  const day = await moves.innerText();
+  await moves.getByText("1Y", { exact: true }).click();
+  await expect(moves).not.toHaveText(day);
+  await moves.getByRole("link", { name: /Banks/ }).click();
+  await expect(page).toHaveURL("/sectors?sector=bank");
+  await expect(page.getByRole("radio", { name: "Banks" })).toBeChecked();
 });
 
 test("the sidebar collapses and stays collapsed", async ({ page }) => {
@@ -114,7 +157,7 @@ test("an unknown stock gets a helpful page", async ({ page, problems }) => {
 for (const theme of ["dark", "light"]) {
   test(`no accessibility violations in the ${theme} theme`, async ({ page }) => {
     await page.addInitScript((value) => localStorage.setItem("theme", value), theme);
-    for (const path of ["/", "/stocks", "/stocks/RELIANCE", "/data"]) {
+    for (const path of ["/", "/dashboard", "/sectors", "/stocks", "/stocks/RELIANCE", "/data", "/sign-in", "/sign-up", "/reset-password"]) {
       await page.goto(path);
       await page.waitForLoadState("networkidle", { timeout: 15_000 });
       const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21aa"]).analyze();

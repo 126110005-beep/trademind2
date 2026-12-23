@@ -2,7 +2,7 @@ import "server-only";
 import { cacheLife } from "next/cache";
 import { z } from "zod";
 import { adjustBars } from "../adjust";
-import { alignSeries, trimDates } from "../align";
+import { alignIndex, alignSeries, trimDates } from "../align";
 import { istToIso } from "../calendar";
 import {
   createHistoryClient,
@@ -14,8 +14,8 @@ import {
   toDailyBars,
 } from "../nse-history";
 import { mapLimit, NseMcpClient, NseRefusedError } from "../nse-mcp";
-import type { MarketDataProvider, Quote } from "../types";
-import { UNIVERSE } from "../universe";
+import type { IndexQuote, MarketDataProvider, Quote } from "../types";
+import { INDICES, UNIVERSE } from "../universe";
 
 const BASE_URL = process.env.NSE_MCP_BASE_URL || "https://mcp.nseindia.in";
 const CONCURRENCY = 4;
@@ -26,17 +26,35 @@ const DAY = 86_400;
 const quoteSchema = z.object({
   stock: z.object({
     lastTradedPrice: z.number().positive(),
+    openPrice: z.number(),
+    highPrice: z.number(),
+    lowPrice: z.number(),
     preClosePrice: z.number(),
     volume: z.number(),
     latestTimestamp: z.string(),
   }),
 });
 
+const indexQuoteSchema = z.object({
+  index: z.object({ last: z.number().positive(), previousClose: z.number(), timeVal: z.string() }),
+});
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Index quotes carry "23-Dec-2026 15:50", in India time. */
+export function parseIndexTime(text: string): { session: string; at: string } {
+  const [day, month, year, hour, minute] = text.split(/[- :]/);
+  const session = `${year}-${String(MONTHS.indexOf(month) + 1).padStart(2, "0")}-${day.padStart(2, "0")}`;
+  return { session, at: istToIso(session, `${hour}:${minute}:00`) };
+}
+
 /** Past sessions never change, so one download serves every refresh until the next session. */
 async function recentSessions(after: string, through: string) {
   "use cache: remote";
   const recent = await fetchRecentSessions(after, through);
-  const complete = Object.keys(recent).length >= UNIVERSE.length;
+  const complete =
+    Object.keys(recent.stocks).length >= UNIVERSE.length &&
+    INDICES.every(({ id }) => recent.indices[id]?.at(-1)?.[0] === through);
   cacheLife({ stale: 300, revalidate: complete ? 7 * DAY : 6 * 3600, expire: 30 * DAY });
   return recent;
 }
@@ -52,14 +70,17 @@ export const nseProvider: MarketDataProvider = {
     const through = storedThrough(store);
     let end = through;
     let fetchedAt = store.checkedAt;
-    let stocks = store.stocks;
+    let { stocks, indices } = store;
     if (!savedOnly && now.getTime() - Date.parse(store.checkedAt) > FRESH_MS) {
       end = await latestSession(createHistoryClient());
       fetchedAt = now.toISOString();
       if (end > through) {
         const recent = await recentSessions(through, end);
         stocks = Object.fromEntries(
-          Object.entries(recent).map(([symbol, added]) => [symbol, joinHistory(store.stocks[symbol], added)]),
+          Object.entries(recent.stocks).map(([symbol, added]) => [symbol, joinHistory(store.stocks[symbol], added)]),
+        );
+        indices = Object.fromEntries(
+          Object.entries(recent.indices).map(([id, added]) => [id, [...(store.indices[id] ?? []), ...added]]),
         );
       }
     }
@@ -84,6 +105,7 @@ export const nseProvider: MarketDataProvider = {
       fetchedAt,
       dates,
       stocks: current.map(({ stock, bars, notes }) => alignSeries(stock.symbol, bars, dates, notes, stock.amfiCapCr)),
+      indices: INDICES.flatMap(({ id }) => alignIndex(id, indices[id] ?? [], dates) ?? []),
       missing: UNIVERSE.filter(({ symbol }) => !current.some(({ stock }) => stock.symbol === symbol)).map(
         ({ symbol }) => symbol,
       ),
@@ -99,6 +121,9 @@ export const nseProvider: MarketDataProvider = {
         return {
           symbol,
           price: stock.lastTradedPrice,
+          open: stock.openPrice || stock.lastTradedPrice,
+          high: Math.max(stock.highPrice, stock.openPrice, stock.lastTradedPrice),
+          low: Math.min(stock.lowPrice || stock.lastTradedPrice, stock.openPrice || stock.lastTradedPrice, stock.lastTradedPrice),
           previousClose: stock.preClosePrice,
           volume: stock.volume,
           session,
@@ -112,6 +137,21 @@ export const nseProvider: MarketDataProvider = {
     });
     const received = quotes.filter((quote) => quote !== null);
     if (received.length < UNIVERSE.length / 2) throw new Error("NSE quotes are unavailable");
-    return { status: "DELAYED", fetchedAt: now.toISOString(), quotes: received };
+    const indices = await mapLimit(INDICES, CONCURRENCY, async ({ id }): Promise<IndexQuote | null> => {
+      try {
+        const { index } = indexQuoteSchema.parse(await client.call("cm_get_index_quote", { indexName: id }));
+        return { id, value: index.last, previousClose: index.previousClose, ...parseIndexTime(index.timeVal) };
+      } catch (error) {
+        // Stock prices are already in hand, so a missing index is no reason to drop them.
+        console.error(`[market] ${id} quote failed: ${error instanceof Error ? error.message : error}`);
+        return null;
+      }
+    });
+    return {
+      status: "DELAYED",
+      fetchedAt: now.toISOString(),
+      quotes: received,
+      indices: indices.filter((quote) => quote !== null),
+    };
   },
 };

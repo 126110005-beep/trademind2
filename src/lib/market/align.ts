@@ -1,6 +1,6 @@
 import { addDays, addMonths } from "./calendar";
 import type { DailyBar } from "./adjust";
-import type { StockSeries } from "./types";
+import type { IndexSeries, StockHistory } from "./types";
 import { AMFI_WINDOW } from "./universe";
 
 /** Keeps a little over a year so the one-year move always has a starting close. */
@@ -17,19 +17,39 @@ export function alignSeries(
   dates: string[],
   notes: string[],
   amfiCapCr: number | null,
-): StockSeries {
+): StockHistory {
   const byDate = new Map(bars.map((bar) => [bar.date, bar]));
   let previous = bars.find((bar) => bar.date >= dates[0])?.close ?? 0;
-  const close: number[] = [];
-  const volume: number[] = [];
+  const series: StockHistory = {
+    symbol,
+    open: [],
+    high: [],
+    low: [],
+    close: [],
+    volume: [],
+    sharesCr: estimateShares(bars, amfiCapCr),
+    notes,
+  };
   for (const date of dates) {
     const bar = byDate.get(date);
     if (bar) previous = bar.close;
     // No trade that day: the last close still stands and nothing changed hands.
-    close.push(round(previous, 2));
-    volume.push(bar ? Math.round(bar.volume) : 0);
+    const { open, high, low, close } = bar ?? { open: previous, high: previous, low: previous, close: previous };
+    series.open.push(round(open, 2));
+    series.high.push(round(high, 2));
+    series.low.push(round(low, 2));
+    series.close.push(round(close, 2));
+    series.volume.push(bar ? Math.round(bar.volume) : 0);
   }
-  return { symbol, close, volume, sharesCr: estimateShares(bars, amfiCapCr), notes };
+  return series;
+}
+
+/** Lines an index up with the stocks' sessions. Null when it does not reach the last one, so old values never pass for new. */
+export function alignIndex(id: IndexSeries["id"], bars: [date: string, close: number][], dates: string[]): IndexSeries | null {
+  if (!bars.length || bars[bars.length - 1][0] < dates[dates.length - 1]) return null;
+  const byDate = new Map(bars);
+  let previous = bars.findLast(([date]) => date <= dates[0])?.[1] ?? bars[0][1];
+  return { id, close: dates.map((date) => (previous = byDate.get(date) ?? previous)) };
 }
 
 /** AMFI's average cap over a half-year, divided by the average close in the same half-year. */

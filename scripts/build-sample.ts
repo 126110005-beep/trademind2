@@ -34,6 +34,8 @@ const loaded = UNIVERSE.flatMap((stock) => {
     .map((cells) => ({
       date: cells[at("Date")],
       open: Number(cells[at("Open")]),
+      high: Number(cells[at("High")]),
+      low: Number(cells[at("Low")]),
       close: Number(cells[at("Close")]),
       volume: Number(cells[at("Volume")]),
     }));
@@ -43,8 +45,9 @@ const loaded = UNIVERSE.flatMap((stock) => {
 
 const dates = trimDates([...new Set(loaded.flatMap(({ bars }) => bars.map((bar) => bar.date)))].sort());
 const stocks = loaded.map(({ stock, bars, notes }) => {
-  const { symbol, close, volume } = alignSeries(stock.symbol, bars, dates, notes, null);
-  return { symbol, close, volume, notes };
+  const { sharesCr, ...series } = alignSeries(stock.symbol, bars, dates, notes, null);
+  void sharesCr;
+  return series;
 });
 
 writeFileSync("src/data/sample-nse-2021.json", `${JSON.stringify({ dates, stocks })}\n`);

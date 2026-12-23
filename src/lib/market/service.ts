@@ -2,7 +2,7 @@ import "server-only";
 import { cacheLife } from "next/cache";
 import { historyLifetime, quoteLifetime } from "./calendar";
 import { activeProvider, sampleProvider } from "./providers";
-import type { MarketDataset, QuoteBoard } from "./types";
+import type { MarketDataset, MarketHistory, QuoteBoard } from "./types";
 
 const DAY = 86_400;
 const isBuild = () => process.env.NEXT_PHASE === "phase-production-build";
@@ -11,7 +11,7 @@ const isBuild = () => process.env.NEXT_PHASE === "phase-production-build";
  * Daily history shared by every page. On Vercel, "use cache: remote" keeps one copy per region, so
  * NSE is asked about new sessions a few times a day rather than once per page.
  */
-export async function getMarketDataset(): Promise<MarketDataset> {
+export async function getMarketHistory(): Promise<MarketHistory> {
   "use cache: remote";
   const now = new Date();
   const provider = activeProvider();
@@ -29,6 +29,15 @@ export async function getMarketDataset(): Promise<MarketDataset> {
     cacheLife({ stale: 60, revalidate: 300, expire: 30 * DAY });
     return provider.loadDataset(now, { savedOnly: true }).catch(() => sampleProvider.loadDataset(now));
   }
+}
+
+/** The same data without opens, highs and lows, which only candle charts need. Half the size to send. */
+export async function getMarketDataset(): Promise<MarketDataset> {
+  const history = await getMarketHistory();
+  return {
+    ...history,
+    stocks: history.stocks.map(({ symbol, close, volume, sharesCr, notes }) => ({ symbol, close, volume, sharesCr, notes })),
+  };
 }
 
 export async function getQuotes(): Promise<QuoteBoard | null> {

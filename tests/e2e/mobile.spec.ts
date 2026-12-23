@@ -112,6 +112,16 @@ test("the chart controls on a stock page do not cover each other", async ({ page
   }
 });
 
+test("the price on a stock page lines up with its date", async ({ page }) => {
+  for (const width of [390, 768, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 860 });
+    await page.goto("/stocks/SBIN");
+    const price = await page.getByTestId("price").boundingBox();
+    const status = await page.getByRole("main").getByTestId("data-status").boundingBox();
+    expect(Math.abs(price!.x - status!.x), `at ${width}px`).toBeLessThanOrEqual(2);
+  }
+});
+
 test("no page is wider than the screen", async ({ page }) => {
   for (const width of [320, 412, 768, 1024]) {
     await page.setViewportSize({ width, height: 860 });

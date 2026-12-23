@@ -58,8 +58,8 @@ export function StockView({ symbol, history, bars, watch }: Props) {
           </p>
           {watch && <div className="mt-4 h-11">{watch}</div>}
         </div>
-        <div className="md:text-right">
-          <p className="flex items-baseline gap-3 md:justify-end">
+        <div>
+          <p className="flex items-baseline gap-3">
             <span className="num text-3xl font-semibold" data-testid="price">
               {formatPrice(stock.price)}
             </span>

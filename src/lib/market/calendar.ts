@@ -58,7 +58,8 @@ export function quoteLifetime(now: Date): number {
   const { weekday, minute } = istClock(now);
   // Closing prices settle for a while after 15:30.
   const active = !isWeekend(weekday) && minute >= OPEN_MINUTE && minute <= CLOSE_MINUTE + 45;
-  return active ? 2 * MINUTE : Math.max(secondsUntil(now, OPEN_MINUTE), 2 * MINUTE);
+  // A refresh is one request per stock, and NSE turns busy callers away.
+  return active ? 5 * MINUTE : Math.max(secondsUntil(now, OPEN_MINUTE), 5 * MINUTE);
 }
 
 export function addMonths(date: string, months: number): string {

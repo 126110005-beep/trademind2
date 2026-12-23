@@ -59,8 +59,11 @@ export interface QuoteBoard {
 export interface MarketDataProvider {
   id: string;
   label: string;
-  /** Daily history for the tracked universe, long enough to measure a one-year move. */
-  loadDataset(now: Date): Promise<MarketDataset>;
+  /**
+   * Daily history for the tracked universe, long enough to measure a one-year move.
+   * `savedOnly` answers from what is already on disk, without asking the source.
+   */
+  loadDataset(now: Date, options?: { savedOnly?: boolean }): Promise<MarketDataset>;
   /** Latest snapshot, or null when the provider has nothing newer than its history. */
   loadQuotes(now: Date): Promise<QuoteBoard | null>;
 }

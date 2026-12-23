@@ -7,14 +7,15 @@
     "node": ">=22"
   },
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
+    "dev": "npm run data:history && next dev",
+    "build": "npm run data:history && next build",
     "start": "next start",
     "lint": "eslint --max-warnings=0",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
     "check": "npm run lint && npm run typecheck && npm run test",
+    "data:history": "tsx --conditions=react-server scripts/load-history.ts",
     "data:sample": "tsx scripts/build-sample.ts"
   },
   "dependencies": {
@@ -33,6 +34,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@next/env": "^16.5.3",
     "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "^4.3.3",
     "@types/node": "^22.20.8",

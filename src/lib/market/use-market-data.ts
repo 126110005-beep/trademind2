@@ -25,7 +25,7 @@ function load<T>(url: string, keepFor: number): Promise<T> {
   return reply;
 }
 
-/** Delayed quotes, refreshed every minute while NSE is open and the tab is visible. */
+/** Delayed quotes. While NSE is open and the tab is visible, asks this server every minute for newer ones. */
 export function useQuotes(enabled: boolean): QuoteBoard | null {
   const [board, setBoard] = useState<QuoteBoard | null>(null);
   useEffect(() => {

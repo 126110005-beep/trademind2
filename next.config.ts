@@ -4,6 +4,8 @@ const nextConfig: NextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   poweredByHeader: false,
+  // Written by `npm run data:history` before the build and read by the running server.
+  outputFileTracingIncludes: { "/**": ["./.data/nse-history.json"] },
   // The sandboxed live preview is served from another origin during development.
   allowedDevOrigins: ["*.e2b.app"],
   turbopack: {

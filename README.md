@@ -15,11 +15,11 @@ npm install
 npm run dev
 ```
 
-Open <http://localhost:3000>.
+The first start downloads a year of NSE prices, which takes about two minutes. Later starts only fetch new sessions. Then open <http://localhost:3000>.
 
 **Windows:** run the same commands in PowerShell. If it refuses to run `npm` because scripts are disabled, use `npm.cmd` instead, or run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
 
-If NSE's server cannot be reached, the site starts with sample data from 2020–21 and labels it SAMPLE DATA everywhere.
+If NSE's server cannot be reached and nothing was saved before, the site starts with sample data from 2020–21 and labels it SAMPLE DATA everywhere.
 
 ## Settings
 
@@ -28,6 +28,7 @@ Every setting is optional. Copy `.env.example` to `.env.local` to change one.
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `MARKET_DATA_PROVIDER` | `nse` | `nse` for delayed NSE prices, `sample` for the bundled ones |
+| `NSE_REQUEST_INTERVAL_MS` | `400` | Pause between requests to NSE. Raise it if NSE refuses them |
 | `NSE_MCP_BASE_URL` | NSE's server | Only for tests against a local stand-in |
 | `NEXT_PUBLIC_SITE_NAME` | `TradeMind` | Name in the header, footer and page titles |
 
@@ -37,9 +38,10 @@ Every setting is optional. Copy `.env.example` to `.env.local` to change one.
 | --- | --- |
 | `npm run dev` | Development server |
 | `npm run build`, `npm start` | Production build, then serve it |
-| `npm run check` | Types, lint, unit tests and build |
+| `npm run check` | Lint, types and unit tests |
 | `npm test` | Unit tests |
 | `npm run test:e2e` | Browser tests against a production build and a stand-in NSE server. Run `npx playwright install chromium` once first |
+| `npm run data:history` | Downloads or updates the saved NSE prices. Runs by itself before `dev` and `build` |
 | `npm run data:sample -- <folder>` | Rebuilds the sample from the CC0 Kaggle dataset "NIFTY-50 Stock Market Data" |
 
 ## Market data
@@ -53,6 +55,8 @@ Every setting is optional. Copy `.env.example` to `.env.local` to change one.
 | Coverage | 48 large NSE stocks in 8 sectors |
 
 Prices are adjusted for splits and bonuses with NSE's own factors. NSE has no factor for demergers, so those are estimated from the overnight gap and noted on the stock's page. Market cap is an estimate based on AMFI's half-yearly averages. The site's **Data** page explains each calculation.
+
+NSE refuses callers that send requests in bursts. So the year of history is downloaded slowly before each build and saved in `.data/`, which Git ignores. The running site asks NSE once whether there is a new session, then fetches only what it lacks. If NSE refuses a request, the site stops asking for two minutes and keeps the last prices.
 
 To add another source, implement `MarketDataProvider` from `src/lib/market/types.ts` and register it in `src/lib/market/providers/index.ts`.
 
@@ -73,7 +77,7 @@ Devices without WebGL 2 get a flat heat map with the same data. Weak devices sta
 
 1. Fork or push the repository to GitHub.
 2. In [Vercel](https://vercel.com/new), import it on the Hobby plan. No settings are needed: `vercel.json` picks the framework and the Mumbai region.
-3. Deploy.
+3. Deploy. The first build takes about two minutes longer than later ones, while it downloads the prices.
 
 The Hobby plan is for non-commercial use, which is also what NSE's terms allow.
 
@@ -89,7 +93,7 @@ tests                   Unit tests, browser tests, stand-in NSE server
 
 ## Known limits
 
-- NSE sets no published rate limit or uptime promise for its free server. If it goes down, the last loaded prices stay up with their timestamp.
+- NSE publishes no rate limit or uptime promise for its free server. If it goes down, the last loaded prices stay up with their timestamp.
 - Exchange holidays are not known in advance. On those days the site keeps checking for new prices and shows the last close.
 - Returns do not include dividends.
 - BSE prices are not included, because no free source with suitable terms was found.

@@ -31,7 +31,7 @@ describe("market calendar", () => {
   });
 
   it("refreshes quotes often only while prices can move", () => {
-    expect(quoteLifetime(ist("2026-12-23T11:00:00"))).toBe(120);
+    expect(quoteLifetime(ist("2026-12-23T11:00:00"))).toBe(300);
     expect(quoteLifetime(ist("2026-12-23T22:15:00"))).toBe(11 * 3600);
   });
 });

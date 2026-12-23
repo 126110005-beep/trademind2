@@ -15,16 +15,20 @@ export const test = base.extend<{ problems: string[] }>({
 });
 export { expect };
 
-/** Opens the landing page in 3D, which slow test machines would otherwise not choose by themselves. */
-export async function openTerrain(page: Page) {
-  await page.addInitScript(() => {
-    if (!localStorage.getItem("terrain-view")) localStorage.setItem("terrain-view", "3d");
-  });
-  await page.goto("/");
+/** Opens a page in 3D, which slow test machines would otherwise not choose by themselves. */
+async function openScene(page: Page, path: string, key: string) {
+  await page.addInitScript((name) => {
+    if (!localStorage.getItem(name)) localStorage.setItem(name, "3d");
+  }, key);
+  await page.goto(path);
   await expect(page.locator("[data-ready=true] canvas")).toBeVisible({ timeout: 30_000 });
   await settled(page);
 }
 
+export const openTerrain = (page: Page) => openScene(page, "/", "terrain-view");
+export const openSectors = (page: Page, search = "") => openScene(page, `/sectors${search}`, "sectors-view");
+
+export const bubbles = (page: Page) => page.getByRole("application", { name: /3D sector bubbles/ });
 export const terrain = (page: Page) => page.getByRole("application", { name: /3D market terrain/ });
 export const card = (page: Page) => page.getByTestId("info-card");
 
@@ -32,7 +36,7 @@ export const cardSymbol = (page: Page) => card(page).locator("p.ticker");
 
 /** Where the camera is, read from the labels attached to the scene. */
 export async function cameraView(page: Page): Promise<Record<string, { x: number; y: number }>> {
-  return page.getByTestId("terrain-labels").evaluate((root) =>
+  return page.getByTestId(/-labels$/).evaluate((root) =>
     Object.fromEntries(
       [...root.children].map((element) => {
         const { m41, m42 } = new DOMMatrix(getComputedStyle(element).transform);

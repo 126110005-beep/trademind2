@@ -90,7 +90,7 @@ export function timePoints(dates: string[], period: PeriodId): TimePoint[] {
 }
 
 /** Weeks since a Monday, so Monday to Sunday share a number. */
-function weekOf(date: string): number {
+export function weekOf(date: string): number {
   return Math.floor((Date.parse(`${date}T00:00:00Z`) / 86_400_000 + 3) / 7);
 }
 
@@ -178,9 +178,9 @@ export function usualVolume(series: StockSeries): number {
   return traded.length ? traded[Math.floor(traded.length / 2)] : 0;
 }
 
-/** Three to five round levels between the floor and the peak. */
-export function axisTicks(min: number, max: number): number[] {
-  const rough = (max - min) / 4;
+/** Round levels between the floor and the peak, at most `most` steps apart. */
+export function axisTicks(min: number, max: number, most = 4): number[] {
+  const rough = (max - min) / most;
   const magnitude = 10 ** Math.floor(Math.log10(rough));
   const step = [1, 2, 2.5, 5, 10].map((unit) => unit * magnitude).find((candidate) => candidate >= rough)!;
   const ticks: number[] = [];
@@ -190,14 +190,14 @@ export function axisTicks(min: number, max: number): number[] {
 
 /** Lays the newest snapshot over the daily history so the last point is as fresh as the source allows. */
 export function applyQuotes(dataset: MarketDataset, board: QuoteBoard | null): MarketDataset {
-  if (!board || dataset.status === "SAMPLE" || board.quotes.length === 0) return dataset;
-  const lastDate = dataset.dates[dataset.dates.length - 1];
-  const session = board.quotes.reduce((latest, quote) => (quote.session > latest ? quote.session : latest), "");
-  if (session < lastDate) return dataset;
+  const session = quotedSession(dataset, board);
+  if (!board || !session) return dataset;
 
-  const isNewSession = session > lastDate;
-  const quotes = new Map(board.quotes.filter((quote) => quote.session === session).map((quote) => [quote.symbol, quote]));
   const last = dataset.dates.length - 1;
+  const isNewSession = session > dataset.dates[last];
+  const put = (values: number[], value: number) => (isNewSession ? [...values, value] : [...values.slice(0, -1), value]);
+  const stocks = new Map(board.quotes.filter((quote) => quote.session === session).map((quote) => [quote.symbol, quote]));
+  const indices = new Map(board.indices.filter((quote) => quote.session === session).map((quote) => [quote.id, quote]));
   const asOf = board.quotes.reduce((latest, quote) => (quote.at > latest ? quote.at : latest), dataset.asOf);
 
   return {
@@ -206,14 +206,25 @@ export function applyQuotes(dataset: MarketDataset, board: QuoteBoard | null): M
     fetchedAt: board.fetchedAt > dataset.fetchedAt ? board.fetchedAt : dataset.fetchedAt,
     dates: isNewSession ? [...dataset.dates, session] : dataset.dates,
     stocks: dataset.stocks.map((series) => {
-      const quote = quotes.get(series.symbol);
-      const price = quote?.price ?? series.close[last];
-      const volume = quote?.volume ?? (isNewSession ? 0 : series.volume[last]);
-      return isNewSession
-        ? { ...series, close: [...series.close, price], volume: [...series.volume, volume] }
-        : { ...series, close: replaceLast(series.close, price), volume: replaceLast(series.volume, volume) };
+      const quote = stocks.get(series.symbol);
+      return {
+        ...series,
+        close: put(series.close, quote?.price ?? series.close[last]),
+        volume: put(series.volume, quote?.volume ?? (isNewSession ? 0 : series.volume[last])),
+      };
+    }),
+    // An index without a value for the new session is left out: repeating its last close would read as "no change".
+    indices: dataset.indices.flatMap((series) => {
+      const quote = indices.get(series.id);
+      if (!quote) return isNewSession ? [] : series;
+      return { ...series, close: put(series.close, quote.value) };
     }),
   };
 }
 
-const replaceLast = (values: number[], value: number) => [...values.slice(0, -1), value];
+/** The session the quotes belong to, or null when they add nothing to the dataset. */
+export function quotedSession(dataset: Pick<MarketDataset, "status" | "dates">, board: QuoteBoard | null): string | null {
+  if (!board || dataset.status === "SAMPLE" || board.quotes.length === 0) return null;
+  const session = board.quotes.reduce((latest, quote) => (quote.session > latest ? quote.session : latest), "");
+  return session < dataset.dates[dataset.dates.length - 1] ? null : session;
+}

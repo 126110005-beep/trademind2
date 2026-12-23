@@ -3,6 +3,8 @@ import { formatDate } from "@/lib/format";
 export interface DailyBar {
   date: string;
   open: number;
+  high: number;
+  low: number;
   close: number;
   volume: number;
 }
@@ -36,6 +38,8 @@ export function adjustBars(raw: DailyBar[], actions: CorporateAction[]): Adjuste
   const scalePricesBefore = (index: number, factor: number) => {
     for (let i = 0; i < index; i += 1) {
       bars[i].open *= factor;
+      bars[i].high *= factor;
+      bars[i].low *= factor;
       bars[i].close *= factor;
     }
   };

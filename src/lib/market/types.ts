@@ -1,4 +1,4 @@
-/** LIVE is reserved for a real-time feed. No free NSE source offers one, so Phase 1 never uses it. */
+/** LIVE is reserved for a real-time feed. No free NSE source offers one, so it is never used today. */
 export type DataStatus = "LIVE" | "DELAYED" | "SAMPLE";
 
 export type SectorId = "bank" | "it" | "pharma" | "auto" | "energy" | "fmcg" | "metal" | "realty";
@@ -23,6 +23,21 @@ export interface StockSeries {
   notes: string[];
 }
 
+/** A stock with everything needed to draw candles. Kept on the server; pages get the lighter StockSeries. */
+export interface StockHistory extends StockSeries {
+  open: number[];
+  high: number[];
+  low: number[];
+}
+
+export type IndexId = "NIFTY 50" | "NIFTY BANK" | "NIFTY IT" | "NIFTY MIDCAP 100" | "INDIA VIX";
+
+export interface IndexSeries {
+  id: IndexId;
+  /** Closing values aligned to MarketDataset.dates. */
+  close: number[];
+}
+
 export interface MarketDataset {
   status: DataStatus;
   provider: string;
@@ -35,13 +50,22 @@ export interface MarketDataset {
   /** Trading sessions, ascending, YYYY-MM-DD. */
   dates: string[];
   stocks: StockSeries[];
+  /** Empty when the provider has no index values, as with the bundled sample. */
+  indices: IndexSeries[];
   /** Symbols the provider could not return. */
   missing: string[];
+}
+
+export interface MarketHistory extends MarketDataset {
+  stocks: StockHistory[];
 }
 
 export interface Quote {
   symbol: string;
   price: number;
+  open: number;
+  high: number;
+  low: number;
   previousClose: number;
   volume: number;
   /** Trading session the quote belongs to, YYYY-MM-DD. */
@@ -50,10 +74,19 @@ export interface Quote {
   at: string;
 }
 
+export interface IndexQuote {
+  id: IndexId;
+  value: number;
+  previousClose: number;
+  session: string;
+  at: string;
+}
+
 export interface QuoteBoard {
   status: DataStatus;
   fetchedAt: string;
   quotes: Quote[];
+  indices: IndexQuote[];
 }
 
 export interface MarketDataProvider {
@@ -63,7 +96,7 @@ export interface MarketDataProvider {
    * Daily history for the tracked universe, long enough to measure a one-year move.
    * `savedOnly` answers from what is already on disk, without asking the source.
    */
-  loadDataset(now: Date, options?: { savedOnly?: boolean }): Promise<MarketDataset>;
+  loadDataset(now: Date, options?: { savedOnly?: boolean }): Promise<MarketHistory>;
   /** Latest snapshot, or null when the provider has nothing newer than its history. */
   loadQuotes(now: Date): Promise<QuoteBoard | null>;
 }

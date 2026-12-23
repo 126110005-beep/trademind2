@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 import { formatCap, formatDate, formatPrice, formatVolume } from "@/lib/format";
+import { dailyCandles } from "@/lib/market/candles";
 import { summarise } from "@/lib/market/summary";
 import { applyQuotes, PERIODS, usualVolume } from "@/lib/market/terrain";
-import type { MarketDataset } from "@/lib/market/types";
+import type { MarketDataset, StockHistory } from "@/lib/market/types";
 import { AMFI_WINDOW, sectorName, stockPath } from "@/lib/market/universe";
 import { useQuotes } from "@/lib/market/use-market-data";
 import { Change } from "../ui/change";
@@ -13,9 +14,20 @@ import { DataStamp } from "../ui/data-stamp";
 import { Sparkline } from "../ui/sparkline";
 import { PriceChart } from "./price-chart";
 
-export function StockView({ symbol, history }: { symbol: string; history: MarketDataset }) {
+interface Props {
+  symbol: string;
+  /** This stock and its sector peers. */
+  history: MarketDataset;
+  /** This stock with opens, highs and lows. */
+  bars: StockHistory;
+  /** The watchlist button, which arrives after the prices. */
+  watch?: ReactNode;
+}
+
+export function StockView({ symbol, history, bars, watch }: Props) {
   const board = useQuotes(history.status !== "SAMPLE");
   const dataset = useMemo(() => applyQuotes(history, board), [history, board]);
+  const daily = useMemo(() => dailyCandles(history, bars, board), [history, bars, board]);
   const all = useMemo(() => summarise(dataset), [dataset]);
   const stock = all.find((entry) => entry.symbol === symbol)!;
   const series = dataset.stocks.find((entry) => entry.symbol === symbol)!;
@@ -44,6 +56,7 @@ export function StockView({ symbol, history }: { symbol: string; history: Market
           <p className="mt-1.5 text-ink-2">
             <span className="ticker">{stock.symbol}</span> on NSE
           </p>
+          {watch && <div className="mt-4 h-11">{watch}</div>}
         </div>
         <div className="md:text-right">
           <p className="flex items-baseline gap-3 md:justify-end">
@@ -56,7 +69,7 @@ export function StockView({ symbol, history }: { symbol: string; history: Market
         </div>
       </header>
 
-      <PriceChart name={stock.name} dates={dataset.dates} close={series.close} volume={series.volume} />
+      <PriceChart name={stock.name} daily={daily} />
 
       <dl className="num mt-8 grid grid-cols-3 gap-y-5 border-y border-line py-5 sm:grid-cols-5">
         {PERIODS.map(({ id, name }) => (

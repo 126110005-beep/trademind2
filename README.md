@@ -4,9 +4,11 @@ A research, strategy and paper-trading platform for the Indian stock market, bui
 
 **Phase 1 is done:** design system, navigation, landing page with the interactive 3D market terrain, stock table, stock pages, dark and light themes.
 
+**Phase 2 is done:** accounts, watchlists, dashboard, 3D sector bubbles and candlestick charts.
+
 ## Run it
 
-You need [Node.js 22 or newer](https://nodejs.org) and [Git](https://git-scm.com). No accounts or keys are needed for Phase 1.
+You need [Node.js 22 or newer](https://nodejs.org) and [Git](https://git-scm.com). No accounts or keys are needed.
 
 ```bash
 git clone https://github.com/126110005-beep/trademind2.git
@@ -21,6 +23,16 @@ The first start downloads a year of NSE prices, which takes about two minutes. L
 
 If NSE's server cannot be reached and nothing was saved before, the site starts with sample data from 2020–21 and labels it SAMPLE DATA everywhere.
 
+### Accounts on your own computer
+
+Accounts are off until two settings name a Supabase project. To try them without one:
+
+1. Copy `.env.example` to `.env.local` and remove the `#` before `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`.
+2. Run `npm run db` in one terminal and `npm run dev` in another.
+3. Create an account on the site. The email appears in the first terminal; open the link in it.
+
+`npm run db` starts with an empty database each time.
+
 ## Settings
 
 Every setting is optional. Copy `.env.example` to `.env.local` to change one.
@@ -31,6 +43,8 @@ Every setting is optional. Copy `.env.example` to `.env.local` to change one.
 | `NSE_REQUEST_INTERVAL_MS` | `400` | Pause between requests to NSE. Raise it if NSE refuses them |
 | `NSE_MCP_BASE_URL` | NSE's server | Only for tests against a local stand-in |
 | `NEXT_PUBLIC_SITE_NAME` | `TradeMind` | Name in the header, footer and page titles |
+| `SUPABASE_URL` | none | Address of the Supabase project that holds accounts and watchlists |
+| `SUPABASE_PUBLISHABLE_KEY` | none | That project's publishable key. The secret key is never needed |
 
 ## Commands
 
@@ -40,7 +54,8 @@ Every setting is optional. Copy `.env.example` to `.env.local` to change one.
 | `npm run build`, `npm start` | Production build, then serve it |
 | `npm run check` | Lint, types and unit tests |
 | `npm test` | Unit tests |
-| `npm run test:e2e` | Browser tests against a production build and a stand-in NSE server. Run `npx playwright install chromium` once first |
+| `npm run test:e2e` | Browser tests against a production build, a stand-in NSE server and a local Supabase. Run `npx playwright install chromium` once first |
+| `npm run db` | An empty local Supabase for trying accounts. Emails are printed in its terminal |
 | `npm run data:history` | Downloads or updates the saved NSE prices. Runs by itself before `dev` and `build` |
 | `npm run data:sample -- <folder>` | Rebuilds the sample from the CC0 Kaggle dataset "NIFTY-50 Stock Market Data" |
 
@@ -60,7 +75,7 @@ NSE refuses callers that send requests in bursts. So the year of history is down
 
 To add another source, implement `MarketDataProvider` from `src/lib/market/types.ts` and register it in `src/lib/market/providers/index.ts`.
 
-## Terrain controls
+## Controls of the terrain and the sector bubbles
 
 | | Mouse | Touch | Keyboard |
 | --- | --- | --- | --- |
@@ -71,7 +86,7 @@ To add another source, implement `MarketDataProvider` from `src/lib/market/types
 | Open a stock | Click | Tap again, or the button | `Enter` |
 | Reset | Toolbar | Toolbar | `0` |
 
-Devices without WebGL 2 get a flat heat map with the same data. Weak devices start with it and can switch.
+Devices without WebGL 2 get a flat picture with the same data. Weak devices start with it and can switch.
 
 ## Deploy for free
 
@@ -81,14 +96,34 @@ Devices without WebGL 2 get a flat heat map with the same data. Weak devices sta
 
 The Hobby plan is for non-commercial use, which is also what NSE's terms allow.
 
+### Accounts
+
+1. Create a free project at [Supabase](https://supabase.com/dashboard).
+2. In its SQL editor, run each file in `supabase/migrations/`, oldest first.
+3. Under Authentication, URL Configuration, set the site URL to your site's address and add `https://<your address>/auth/confirm**` to the redirect URLs.
+4. In Vercel, add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to the project's environment variables, then deploy again.
+5. Connect an email service under Authentication, Emails, SMTP. Supabase's built-in sender only writes to members of your own Supabase organization, two emails an hour, so nobody else can confirm an address or reset a password without this.
+
+## Accounts and privacy
+
+- Passwords go to Supabase, which stores only a hash. The session is kept in a cookie that scripts on the page cannot read.
+- The database itself decides who may read a row: each table has row level security, and signed-out visitors have no rights at all.
+- Deleting an account on the site deletes its profile and its watchlists with it, at once.
+- Limits: 20 watchlists per person, 200 stocks on each.
+
 ## Where things are
 
 ```
 src/app                 Pages and API routes
-src/components/terrain  3D terrain, flat heat map and their controls
+src/components/scene    What both 3D pictures share: camera, controls, stock card
+src/components/terrain  3D terrain and its flat heat map
+src/components/bubbles  3D sector bubbles and their flat version
 src/components/shell    Header, sidebar, search, themes
-src/lib/market          Prices: providers, adjustments, caching, terrain maths
-tests                   Unit tests, browser tests, stand-in NSE server
+src/lib/market          Prices: providers, adjustments, caching, the maths behind each picture
+src/lib/account         Signing up, signing in, passwords
+src/lib/watchlists      Reading and changing watchlists
+supabase/migrations     The database: tables, rights and limits
+tests                   Unit tests, browser tests, stand-in NSE server and Supabase
 ```
 
 ## Known limits
@@ -100,4 +135,4 @@ tests                   Unit tests, browser tests, stand-in NSE server
 
 ## Licences
 
-The Archivo font is under the SIL Open Font License (`src/fonts/OFL.txt`). The sample prices are from a CC0 dataset.
+The Archivo font is under the SIL Open Font License (`src/fonts/OFL.txt`). The sample prices are from a CC0 dataset. The candlestick charts use [TradingView Lightweight Charts™](https://github.com/tradingview/lightweight-charts) (Apache License 2.0).

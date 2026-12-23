@@ -1,12 +1,14 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import { AccountLink } from "@/components/shell/account-link";
 import { Footer } from "@/components/shell/footer";
 import { Header } from "@/components/shell/header";
 import { preferenceScript } from "@/components/shell/preference-script";
 import { getMarketDataset } from "@/lib/market/service";
 import { findStock } from "@/lib/market/universe";
 import { SITE_NAME } from "@/lib/site";
+import { accountsEnabled } from "@/lib/supabase/config";
 import "./globals.css";
 
 const archivo = localFont({
@@ -63,7 +65,16 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         >
           Skip to content
         </a>
-        <Header stocks={searchable} />
+        <Header
+          stocks={searchable}
+          account={
+            accountsEnabled && (
+              <Suspense fallback={<span aria-hidden className="size-10 shrink-0" />}>
+                <AccountLink />
+              </Suspense>
+            )
+          }
+        />
         {children}
         <Footer />
       </body>

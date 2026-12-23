@@ -1,4 +1,4 @@
-import type { SectorId, StockMeta } from "./types";
+import type { IndexId, SectorId, StockMeta } from "./types";
 
 export const SECTORS: { id: SectorId; name: string }[] = [
   { id: "bank", name: "Banks" },
@@ -9,6 +9,15 @@ export const SECTORS: { id: SectorId; name: string }[] = [
   { id: "fmcg", name: "FMCG" },
   { id: "metal", name: "Metals" },
   { id: "realty", name: "Realty" },
+];
+
+/** Names as NSE spells them, used to ask for prices. */
+export const INDICES: { id: IndexId; name: string; note: string }[] = [
+  { id: "NIFTY 50", name: "NIFTY 50", note: "50 large companies" },
+  { id: "NIFTY MIDCAP 100", name: "NIFTY Midcap 100", note: "100 mid-sized companies" },
+  { id: "NIFTY BANK", name: "NIFTY Bank", note: "Large banks" },
+  { id: "NIFTY IT", name: "NIFTY IT", note: "Large IT companies" },
+  { id: "INDIA VIX", name: "India VIX", note: "Expected swings, not a price" },
 ];
 
 /** The half-year whose average market cap AMFI published. Update with the figures below. */
@@ -101,6 +110,15 @@ export function sectorName(id: SectorId): string {
 
 export function isSectorId(value: string | null | undefined): value is SectorId {
   return SECTORS.some((sector) => sector.id === value);
+}
+
+/** Choices for a sector filter: only sectors that have stocks, plus "all". */
+export function sectorOptions(stocks: { symbol: string }[] = []): { id: SectorId | "all"; name: string; label: string }[] {
+  const present = new Set(stocks.map(({ symbol }) => findStock(symbol)?.sector));
+  return [
+    { id: "all", name: "All sectors", label: "All" },
+    ...SECTORS.filter(({ id }) => present.has(id)).map(({ id, name }) => ({ id, name, label: name })),
+  ];
 }
 
 export function stockPath(symbol: string): string {

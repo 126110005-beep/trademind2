@@ -3,7 +3,8 @@
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 /*
- * Green and red are reserved for market direction. Blue marks anything interactive.
+ * Green and red are reserved for market direction, so mistakes and deletions use orange.
+ * Blue marks anything interactive.
  * Hex values only: the 3D scene reads these variables too.
  */
 :root {
@@ -22,6 +23,9 @@
   --up: #0a7d54;
   --down: #c42f3d;
   --sample: #8a5a00;
+  --danger: #b03a0c;
+  --average-20: #7440c4;
+  --average-50: #0b7285;
   --scene-up: #17a673;
   --scene-down: #e0525d;
   --scene-low: #c3cedc;
@@ -47,6 +51,9 @@
   --up: #38c793;
   --down: #f4727c;
   --sample: #e8b04a;
+  --danger: #ff9e7a;
+  --average-20: #c4a1ff;
+  --average-50: #5fcbe0;
   --scene-up: #22b583;
   --scene-down: #e4545f;
   --scene-low: #22324a;
@@ -72,6 +79,7 @@
   --color-up: var(--up);
   --color-down: var(--down);
   --color-sample: var(--sample);
+  --color-danger: var(--danger);
   --font-sans: var(--font-archivo), var(--font-rupee), system-ui, sans-serif;
   --radius-control: 8px;
   --radius-panel: 12px;

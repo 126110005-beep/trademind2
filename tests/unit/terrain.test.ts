@@ -15,6 +15,7 @@ const tiny: MarketDataset = {
     { symbol: "TCS", close: [90, 100, 101, 102, 99, 96, 95], volume: [10, 10, 10, 10, 10, 10, 40], sharesCr: 361, notes: [] },
     { symbol: "SBIN", close: [90, 100, 101, 102, 104, 108, 110], volume: [5, 5, 5, 5, 5, 5, 5], sharesCr: 900, notes: [] },
   ],
+  indices: [{ id: "NIFTY 50", close: [240, 241, 242, 243, 244, 245, 246] }],
   missing: [],
 };
 
@@ -65,7 +66,8 @@ describe("applyQuotes", () => {
   const board = (session: string, at: string) => ({
     status: "DELAYED" as const,
     fetchedAt: at,
-    quotes: [{ symbol: "TCS", price: 97, previousClose: 95, volume: 12, session, at }],
+    quotes: [{ symbol: "TCS", price: 97, open: 96, high: 99, low: 94, previousClose: 95, volume: 12, session, at }],
+    indices: session === "2026-12-23" ? [{ id: "NIFTY 50" as const, value: 250, previousClose: 245, session, at }] : [],
   });
 
   it("replaces the last close when the quote is from the same session", () => {
@@ -73,6 +75,7 @@ describe("applyQuotes", () => {
     expect(next.dates).toHaveLength(7);
     expect(next.stocks[0].close.at(-1)).toBe(97);
     expect(next.stocks[1].close.at(-1)).toBe(110);
+    expect(next.indices[0].close).toEqual([240, 241, 242, 243, 244, 245, 250]);
     expect(next.asOf).toBe("2026-12-23T10:30:00.000Z");
   });
 
@@ -81,6 +84,8 @@ describe("applyQuotes", () => {
     expect(next.dates.at(-1)).toBe("2026-12-24");
     expect(next.stocks[1].close.at(-1)).toBe(110);
     expect(next.stocks[1].volume.at(-1)).toBe(0);
+    // No index value came with it, and repeating the last close would look like a flat day.
+    expect(next.indices).toEqual([]);
     expect(applyQuotes(tiny, board("2026-12-22", "2026-12-22T05:00:00.000Z"))).toBe(tiny);
   });
 

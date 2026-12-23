@@ -72,7 +72,7 @@ export default async function DataPage() {
       <h2 className="mt-12 text-xl">What is not covered</h2>
       <ul className="mt-4 list-disc space-y-2 pl-5 text-ink-2">
         <li>
-          The free NSE source has daily prices only. Without minute-by-minute history, the shortest period is one week.
+          The free NSE source has daily prices only, so there are no charts of a single day.
         </li>
         <li>
           {UNIVERSE.length} large companies are tracked, six in each of eight sectors. The groups follow NSE&apos;s sector

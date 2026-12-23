@@ -19,6 +19,7 @@ export const sampleProvider: MarketDataProvider = {
       fetchedAt: now.toISOString(),
       dates: sample.dates,
       stocks: sample.stocks.map((stock) => ({ ...stock, sharesCr: null })),
+      indices: [],
       missing: [],
     };
   },

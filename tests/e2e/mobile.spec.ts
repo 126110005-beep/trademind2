@@ -1,4 +1,4 @@
-import { cameraView, card, expect, openTerrain, settled, spread, terrain, test } from "./support";
+import { bubbles, cameraView, card, expect, openSectors, openTerrain, settled, spread, terrain, test } from "./support";
 
 test("touch turns the terrain, pinching zooms, and a tap shows the stock before opening it", async ({ page }) => {
   await openTerrain(page);
@@ -55,6 +55,20 @@ test("a vertical swipe over the terrain scrolls the page and leaves the view alo
   expect(await cameraView(page)).toEqual(before);
 });
 
+test("a tap on a small bubble shows its card first and opens the stock second", async ({ page }) => {
+  await openSectors(page, "?sector=realty");
+  const box = (await bubbles(page).boundingBox())!;
+  for (const [fx, fy] of [[0.5, 0.5], [0.6, 0.55], [0.4, 0.5], [0.55, 0.4], [0.5, 0.65]]) {
+    await page.touchscreen.tap(box.x + box.width * fx, box.y + box.height * fy);
+    if (await card(page).waitFor({ state: "visible", timeout: 1500 }).then(() => true, () => false)) break;
+  }
+  await expect(card(page)).toBeVisible();
+  await settled(page);
+  await expect(page).toHaveURL("/sectors?sector=realty");
+  await card(page).getByRole("link", { name: /^Open/ }).click();
+  await expect(page).toHaveURL(/\/stocks\/.+/);
+});
+
 test("the menu opens, navigates and closes", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Open menu" }).click();
@@ -65,10 +79,43 @@ test("the menu opens, navigates and closes", async ({ page }) => {
   await expect(page.locator("tbody tr")).toHaveCount(6);
 });
 
+test("every sector is named on a narrow screen", async ({ page }) => {
+  for (const width of [360, 390, 412]) {
+    await page.setViewportSize({ width, height: 844 });
+    await openSectors(page);
+    const names = page.getByTestId("bubble-labels").locator("[data-kind=sector]");
+    await expect(names).toHaveCount(8);
+    for (const name of await names.all()) await expect(name, `at ${width}px`).toBeVisible();
+  }
+});
+
+test("the chart controls on a stock page do not cover each other", async ({ page }) => {
+  for (const width of [320, 390, 640, 768, 1024]) {
+    await page.setViewportSize({ width, height: 860 });
+    await page.goto("/stocks/SBIN");
+    const controls = page.getByRole("region", { name: "Price history" }).locator("label, button");
+    await expect(controls).toHaveCount(14);
+    const boxes = await controls.evaluateAll((elements) =>
+      elements.map((element) => {
+        const { left, right, top, bottom } = element.getBoundingClientRect();
+        // Text that does not fit sticks out without making its button wider.
+        return { name: element.textContent || element.ariaLabel, left, right: Math.max(right, left + element.scrollWidth), top, bottom };
+      }),
+    );
+    const covered = boxes.flatMap((a, i) =>
+      boxes
+        .slice(i + 1)
+        .filter((b) => a.left < b.right - 1 && a.right > b.left + 1 && a.top < b.bottom - 1 && a.bottom > b.top + 1)
+        .map((b) => `${a.name} and ${b.name} at ${width}px`),
+    );
+    expect(covered).toEqual([]);
+  }
+});
+
 test("no page is wider than the screen", async ({ page }) => {
   for (const width of [320, 412, 768, 1024]) {
     await page.setViewportSize({ width, height: 860 });
-    for (const path of ["/", "/stocks", "/stocks/BAJAJ-AUTO", "/data"]) {
+    for (const path of ["/", "/dashboard", "/sectors", "/stocks", "/stocks/BAJAJ-AUTO", "/data", "/sign-in", "/sign-up"]) {
       await page.goto(path);
       await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
       await page.waitForTimeout(400);

@@ -4,15 +4,17 @@ import { AnimatePresence, domAnimation, LazyMotion, m, MotionConfig } from "fram
 import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { SECTORS } from "@/lib/market/universe";
 import { SITE_NAME } from "@/lib/site";
 import { IconButton } from "../ui/icon-button";
-import { isActive, NAV_ITEMS } from "./nav-items";
+import { isActive, navItems } from "./nav-items";
 import { StockSearch, type SearchStock } from "./search";
 import { ThemeToggle } from "./theme-toggle";
 
-export function Header({ stocks }: { stocks: SearchStock[] }) {
+/** `account` is the sign-in link or profile button; without it, accounts are off. */
+export function Header({ stocks, account }: { stocks: SearchStock[]; account?: ReactNode }) {
+  const items = navItems(Boolean(account));
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
   const [menuPath, setMenuPath] = useState(pathname);
@@ -30,7 +32,7 @@ export function Header({ stocks }: { stocks: SearchStock[] }) {
       setMenuOpen(false);
       menuButton.current?.focus();
     };
-    const wide = window.matchMedia("(min-width: 768px)");
+    const wide = window.matchMedia("(min-width: 1024px)");
     const onWide = () => wide.matches && setMenuOpen(false);
     window.addEventListener("keydown", onKey);
     wide.addEventListener("change", onWide);
@@ -48,8 +50,8 @@ export function Header({ stocks }: { stocks: SearchStock[] }) {
         <Link href="/" className="mr-6 text-[1.0625rem] font-[680] tracking-tight">
           {SITE_NAME}
         </Link>
-        <nav aria-label="Main" className="flex gap-1 max-md:hidden">
-          {NAV_ITEMS.map(({ href, label }) => (
+        <nav aria-label="Main" className="flex gap-1 max-lg:hidden">
+          {items.map(({ href, label }) => (
             <Link
               key={href}
               href={href}
@@ -61,15 +63,16 @@ export function Header({ stocks }: { stocks: SearchStock[] }) {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-1">
-          <StockSearch stocks={stocks} />
+          <StockSearch stocks={stocks} pages={items} />
           <ThemeToggle />
+          {account}
           <IconButton
             ref={menuButton}
             label={menuOpen ? "Close menu" : "Open menu"}
             aria-expanded={menuOpen}
             aria-controls="mobile-menu"
             onClick={() => setMenuOpen((open) => !open)}
-            className="md:hidden"
+            className="lg:hidden"
           >
             {menuOpen ? <X aria-hidden /> : <Menu aria-hidden />}
           </IconButton>
@@ -86,10 +89,10 @@ export function Header({ stocks }: { stocks: SearchStock[] }) {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.18 }}
-                className="absolute inset-x-0 top-full max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-b border-line bg-bg shadow-(--shadow) md:hidden"
+                className="absolute inset-x-0 top-full max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-b border-line bg-bg shadow-(--shadow) lg:hidden"
               >
                 <nav aria-label="Main" className="grid p-3">
-                  {NAV_ITEMS.map(({ href, label, icon: Icon }) => (
+                  {items.map(({ href, label, icon: Icon }) => (
                     <Link
                       key={href}
                       href={href}

@@ -1,5 +1,12 @@
+interface Props {
+  values: number[];
+  /** Neutral colour, for values where up is not good and down is not bad. */
+  plain?: boolean;
+  className?: string;
+}
+
 /** Decorative: the same numbers are always in the row next to it. */
-export function Sparkline({ values, className }: { values: number[]; className?: string }) {
+export function Sparkline({ values, plain, className }: Props) {
   const low = Math.min(...values);
   const span = Math.max(...values) - low || 1;
   const path = values
@@ -11,7 +18,7 @@ export function Sparkline({ values, className }: { values: number[]; className?:
       <polyline
         points={path}
         fill="none"
-        stroke={rising ? "var(--up)" : "var(--down)"}
+        stroke={plain ? "var(--ink-3)" : rising ? "var(--up)" : "var(--down)"}
         strokeWidth="1.5"
         strokeLinejoin="round"
         vectorEffect="non-scaling-stroke"

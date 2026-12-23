@@ -70,6 +70,12 @@ describe("NSE provider", () => {
     expect(dataset.dates[0] <= "2025-12-23").toBe(true);
     expect(dataset.asOf).toBe("2026-12-23T10:00:00.000Z");
     expect(dataset.stocks.every((stock) => stock.sharesCr !== null)).toBe(true);
+    expect(dataset.indices.map(({ id }) => id)).toEqual(["NIFTY 50", "NIFTY MIDCAP 100", "NIFTY BANK", "NIFTY IT", "INDIA VIX"]);
+    for (const { close } of dataset.indices) expect(close).toHaveLength(dataset.dates.length);
+    for (const { open, high, low, close } of dataset.stocks) {
+      expect(high.every((value, i) => value >= Math.max(open[i], close[i]))).toBe(true);
+      expect(low.every((value, i) => value <= Math.min(open[i], close[i]))).toBe(true);
+    }
   });
 
   it("checks for a new session with one request, and fetches only the sessions it lacks", async () => {
@@ -84,6 +90,8 @@ describe("NSE provider", () => {
     expect(dataset.dates.slice(-5)).toEqual(["2026-12-17", "2026-12-18", "2026-12-21", "2026-12-22", "2026-12-23"]);
     expect(dataset.stocks).toHaveLength(48);
     expect(busy.filter((tool) => tool === "get_stock_history")).toHaveLength(48);
+    expect(busy.filter((tool) => tool === "get_index_history")).toHaveLength(5);
+    expect(dataset.indices).toHaveLength(5);
   });
 
   it("adjusts saved prices for a split that happens after the build", async () => {
@@ -131,5 +139,7 @@ describe("NSE provider", () => {
     const board = await nseProvider.loadQuotes(new Date());
     expect(board?.quotes).toHaveLength(48);
     expect(board?.quotes[0]).toMatchObject({ session: "2026-12-23", at: "2026-12-23T10:30:27.000Z" });
+    expect(board?.indices).toHaveLength(5);
+    expect(board?.indices[0]).toMatchObject({ id: "NIFTY 50", session: "2026-12-23", at: "2026-12-23T10:20:00.000Z" });
   });
 });

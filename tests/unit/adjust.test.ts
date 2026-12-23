@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { adjustBars, type DailyBar } from "@/lib/market/adjust";
 
-const bar = (date: string, open: number, close: number, volume = 100): DailyBar => ({ date, open, close, volume });
+const bar = (date: string, open: number, close: number, volume = 100): DailyBar => ({
+  date,
+  open,
+  high: Math.max(open, close) + 10,
+  low: Math.min(open, close) - 10,
+  close,
+  volume,
+});
 
 describe("adjustBars", () => {
   it("scales prices and volume before a split", () => {
@@ -9,7 +16,7 @@ describe("adjustBars", () => {
       [bar("2026-01-01", 1000, 1000), bar("2026-01-02", 100, 102)],
       [{ exDate: "2026-01-02", actionType: "SPLIT", purpose: "Split 10 to 1", adjustmentFactor: 0.1 }],
     );
-    expect(bars[0]).toMatchObject({ close: 100, volume: 1000 });
+    expect(bars[0]).toMatchObject({ open: 100, high: 101, low: 99, close: 100, volume: 1000 });
     expect(bars[1]).toMatchObject({ close: 102, volume: 100 });
     expect(notes).toHaveLength(1);
   });

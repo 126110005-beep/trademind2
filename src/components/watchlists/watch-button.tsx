@@ -3,12 +3,13 @@
 import { Bookmark, BookmarkCheck, Plus } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { LIST_NAME_MAX } from "@/lib/account/rules";
 import { createList, setListed } from "@/lib/watchlists/actions";
 import type { Watchlist } from "@/lib/watchlists/data";
 import { Notice } from "../account/form-parts";
+import { NameForm } from "../account/name-form";
 import { Button } from "../ui/button";
 import { Dialog } from "../ui/dialog";
-import { ListNameForm } from "./name-form";
 import { useListActions } from "./use-list-actions";
 
 /** On a stock's page: tick the lists it belongs on. */
@@ -53,7 +54,9 @@ export function WatchButton({ symbol, saved }: { symbol: string; saved: Watchlis
         </ul>
         <div className="mt-4">
           {naming ? (
-            <ListNameForm
+            <NameForm
+              label="List name"
+              max={LIST_NAME_MAX}
               action="Create and add"
               pending={pending}
               problem={problem}

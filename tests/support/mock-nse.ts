@@ -11,6 +11,8 @@ import { createServer } from "node:http";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+/** NSE's own server also starts in the autumn of 2021. */
+const START = "2021-09-01";
 const END = "2026-12-23";
 const DAY = 86_400_000;
 
@@ -30,7 +32,7 @@ function generated(symbol: string): Bar[] {
   const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
   let price = 200 + random() * 3000;
   const drift = (random() - 0.5) * 0.003;
-  const bars: Bar[] = [];
+  const bars = earlier(symbol, price);
   for (let time = Date.parse("2025-06-02"); time <= Date.parse(END); time += DAY) {
     const weekday = new Date(time).getUTCDay();
     if (weekday === 0 || weekday === 6) continue;
@@ -48,6 +50,33 @@ function generated(symbol: string): Bar[] {
   }
   return bars;
 }
+
+/** The years before, walked backwards from the price they have to end on. */
+function earlier(symbol: string, last: number): Bar[] {
+  let seed = [...symbol].reduce((sum, char) => sum * 33 + char.charCodeAt(0), 11) >>> 0;
+  const random = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 2 ** 32;
+  const bars: Bar[] = [];
+  let close = last;
+  for (let time = Date.parse("2025-06-01"); time >= Date.parse(START); time -= DAY) {
+    const weekday = new Date(time).getUTCDay();
+    if (weekday === 0 || weekday === 6) continue;
+    // Slow swings on top of the noise, so that trend rules find something to follow.
+    const open = close / (1 + 0.004 * Math.sin(time / DAY / 35 + symbol.length) + (random() - 0.49) * 0.028);
+    bars.push({
+      date: iso(time),
+      open: Number(open.toFixed(2)),
+      high: Number((Math.max(open, close) * (1 + random() * 0.01)).toFixed(2)),
+      low: Number((Math.min(open, close) * (1 - random() * 0.01)).toFixed(2)),
+      close: Number(close.toFixed(2)),
+      volume: Math.round(1e6 * (0.5 + random())),
+    });
+    close = open;
+  }
+  return bars.reverse();
+}
+
+/** Tata Motors changed its symbol, and NSE files each price under the symbol of the day. */
+const RENAMED = { from: "TATAMOTORS", to: "TMPV", on: "2025-10-24" };
 
 function fromCsv(folder: string, symbol: string): Bar[] {
   const file = path.join(folder, `${symbol.toLowerCase()}.csv`);
@@ -72,7 +101,8 @@ const memory = new Map<string, Bar[]>();
 function barsFor(symbol: string): Bar[] {
   let bars = memory.get(symbol);
   if (!bars) {
-    bars = process.env.EOD_DIR ? fromCsv(process.env.EOD_DIR, symbol) : generated(symbol);
+    if (symbol === RENAMED.from) bars = barsFor(RENAMED.to);
+    else bars = process.env.EOD_DIR ? fromCsv(process.env.EOD_DIR, symbol) : generated(symbol);
     memory.set(symbol, bars);
   }
   return bars;
@@ -85,11 +115,18 @@ export interface MockOptions {
   end?: string;
   /** Stocks split two for one, with the first day after the split. */
   splits?: Record<string, string>;
+  /** Stocks that lost a part of their business, with the day and the share of the price that stayed. */
+  demergers?: Record<string, { on: string; keeps: number }>;
+  /** Days on which NSE's server has a bond of the company instead of its share, first and last included. */
+  bonds?: Record<string, [from: string, to: string][]>;
+  /** Stocks that joined the exchange later, with their first day. */
+  listed?: Record<string, string>;
 }
 
 type Arguments = Record<string, string> & { symbols?: string[]; months?: number };
 
-function answer(tool: string, args: Arguments, { unknown = [], end: newest = END, splits = {} }: MockOptions): unknown {
+function answer(tool: string, args: Arguments, options: MockOptions): unknown {
+  const { unknown = [], end: newest = END, splits = {}, demergers = {}, bonds = {}, listed = {} } = options;
   if (tool === "get_bulk_quote") {
     const quotes = (args.symbols ?? []).filter((symbol) => !unknown.includes(symbol)).map((symbol) => ({ symbol, date: newest }));
     return { count: quotes.length, quotes };
@@ -112,19 +149,26 @@ function answer(tool: string, args: Arguments, { unknown = [], end: newest = END
   const { symbol } = args;
   if (unknown.includes(symbol)) return { error: `Symbol not found: ${symbol}` };
   const splitOn = splits[symbol];
+  const demerger = demergers[symbol];
   const bars = barsFor(symbol)
-    .filter((bar) => bar.date <= newest)
-    .map((bar) => 
-      splitOn && bar.date < splitOn
-        ? { ...bar, open: bar.open * 2, high: bar.high * 2, low: bar.low * 2, close: bar.close * 2 }
-        : bar,
-    );
+    .filter((bar) => bar.date <= newest && bar.date >= (listed[symbol] ?? START))
+    .map((bar) => {
+      const times = (splitOn && bar.date < splitOn ? 2 : 1) / (demerger && bar.date < demerger.on ? demerger.keeps : 1);
+      return { ...bar, open: bar.open * times, high: bar.high * times, low: bar.low * times, close: bar.close * times };
+    });
   if (tool === "get_stock_history") {
     const end = args.endDate < newest ? args.endDate : newest;
-    const start = iso(Date.parse(end) - (args.months ?? 3) * 30.4 * DAY);
+    // Asking for more than three months gives three.
+    const start = iso(Date.parse(end) - Math.min(args.months ?? 3, 3) * 30.4 * DAY);
     const data = bars
-      .filter((bar) => bar.date >= start && bar.date <= end)
-      .map((bar) => ({ ...bar, series: "EQ" }));
+      .filter(({ date }) => date >= start && date <= end)
+      .filter(({ date }) => (symbol === RENAMED.to ? date >= RENAMED.on : symbol !== RENAMED.from || date < RENAMED.on))
+      .map((bar) =>
+        bonds[symbol]?.some(([from, to]) => bar.date >= from && bar.date <= to)
+          ? { ...bar, open: 1195, high: 1198, low: 1195, close: 1198, volume: 45, series: "ND" }
+          : { ...bar, series: "EQ" },
+      );
+    if (!data.length) return { error: `Symbol not found: ${symbol}` };
     return { symbol, data, next_end_date: iso(Date.parse(start) - DAY) };
   }
   if (tool === "get_corporate_actions") {
@@ -133,8 +177,11 @@ function answer(tool: string, args: Arguments, { unknown = [], end: newest = END
         ? [{ exDate: "2026-04-30", actionType: "OTHER", purpose: "Demerger", adjustmentFactor: 1 }]
         : splitOn
           ? [{ exDate: splitOn, actionType: "SPLIT", purpose: "Face value split", adjustmentFactor: 0.5 }]
-          : [];
-    return { symbol, count: actions.length, actions };
+          : demerger
+            ? [{ exDate: demerger.on, actionType: "OTHER", purpose: "Demerger", adjustmentFactor: 1 }]
+            : [];
+    const known = actions.filter(({ exDate }) => exDate <= newest);
+    return { symbol, count: known.length, actions: known };
   }
   if (tool === "cm_get_stock_quote") {
     const last = bars[bars.length - 1];

@@ -6,6 +6,8 @@ A research, strategy and paper-trading platform for the Indian stock market, bui
 
 **Phase 2 is done:** accounts, watchlists, dashboard, 3D sector bubbles and candlestick charts.
 
+**Phase 3 is done:** no-code strategy builder and backtesting with trading costs.
+
 ## Run it
 
 You need [Node.js 22 or newer](https://nodejs.org) and [Git](https://git-scm.com). No accounts or keys are needed.
@@ -18,6 +20,8 @@ npm run dev
 ```
 
 The first start downloads a year of NSE prices, which takes about two minutes. Later starts only fetch new sessions. Then open <http://localhost:3000>.
+
+Strategy tests reach back one year this way. For all four years, run `npm run data:history -- --archive` once, which takes about six minutes, and start again.
 
 **Windows:** run the same commands in PowerShell. If it refuses to run `npm` because scripts are disabled, use `npm.cmd` instead, or run `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned` once.
 
@@ -43,7 +47,7 @@ Every setting is optional. Copy `.env.example` to `.env.local` to change one.
 | `NSE_REQUEST_INTERVAL_MS` | `400` | Pause between requests to NSE. Raise it if NSE refuses them |
 | `NSE_MCP_BASE_URL` | NSE's server | Only for tests against a local stand-in |
 | `NEXT_PUBLIC_SITE_NAME` | `TradeMind` | Name in the header, footer and page titles |
-| `SUPABASE_URL` | none | Address of the Supabase project that holds accounts and watchlists |
+| `SUPABASE_URL` | none | Address of the Supabase project that holds accounts, watchlists and saved strategies |
 | `SUPABASE_PUBLISHABLE_KEY` | none | That project's publishable key. The secret key is never needed |
 
 ## Commands
@@ -56,7 +60,7 @@ Every setting is optional. Copy `.env.example` to `.env.local` to change one.
 | `npm test` | Unit tests |
 | `npm run test:e2e` | Browser tests against a production build, a stand-in NSE server and a local Supabase. Run `npx playwright install chromium` once first |
 | `npm run db` | An empty local Supabase for trying accounts. Emails are printed in its terminal |
-| `npm run data:history` | Downloads or updates the saved NSE prices. Runs by itself before `dev` and `build` |
+| `npm run data:history` | Downloads or updates the saved NSE prices. Runs by itself before `dev` and `build`. With `-- --archive`, also the four years before that, for strategy tests; `build` does this |
 | `npm run data:sample -- <folder>` | Rebuilds the sample from the CC0 Kaggle dataset "NIFTY-50 Stock Market Data" |
 
 ## Market data
@@ -65,7 +69,7 @@ Every setting is optional. Copy `.env.example` to `.env.local` to change one.
 | --- | --- |
 | Source | [NSE's public MCP servers](https://www.nseindia.in/nse-mcp). Free, no key |
 | Delay | Usually five to ten minutes during trading hours: NSE delays prices by up to three, and the site refreshes them every five. After hours, the day's close |
-| History | Daily prices, one year loaded. No minute-by-minute data |
+| History | Daily prices: one year on the pages, five for strategy tests. No minute-by-minute data |
 | Terms | Information and learning only. Not for real-time trading or commercial products |
 | Coverage | 48 large NSE stocks in 8 sectors |
 
@@ -73,7 +77,20 @@ Prices are adjusted for splits and bonuses with NSE's own factors. NSE has no fa
 
 NSE refuses callers that send requests in bursts. So the year of history is downloaded slowly before each build and saved in `.data/`, which Git ignores. The running site asks NSE once whether there is a new session, then fetches only what it lacks. If NSE refuses a request, the site stops asking for two minutes and keeps the last prices.
 
+The long history for strategy tests is a second file, downloaded on the first build at the same slow pace. Later builds take it from their cache and add the new days.
+
 To add another source, implement `MarketDataProvider` from `src/lib/market/types.ts` and register it in `src/lib/market/providers/index.ts`.
+
+## Strategy tests
+
+Rules compare a stock's daily price, averages, RSI, MACD, Bollinger bands, past highs and lows or volume. `src/lib/strategy/backtest.ts` starts with the rules of the test itself. In short:
+
+- Rules are checked at the close and filled at the next opening price. Stop-losses and targets work during the day; when a day reaches both, the stop-loss counts.
+- Every order pays transaction tax, exchange and SEBI charges, stamp duty, GST and the demat charge. Brokerage and slippage can be set. The rates are in `src/lib/strategy/costs.ts` with their sources; check them again when a new Finance Act comes into force.
+- Each result is shown next to buying the same stocks on the first day and keeping them.
+- Dividends are not counted, and only companies that are large today are tested. Both are said on the page.
+
+Unit tests check the engine against trades worked out by hand, the costs against a published example, the RSI against a published table, and every measure for looking ahead.
 
 ## Controls of the terrain and the sector bubbles
 
@@ -92,7 +109,7 @@ Devices without WebGL 2 get a flat picture with the same data. Weak devices star
 
 1. Fork or push the repository to GitHub.
 2. In [Vercel](https://vercel.com/new), import it on the Hobby plan. No settings are needed: `vercel.json` picks the framework and the Mumbai region.
-3. Deploy. The first build takes about two minutes longer than later ones, while it downloads the prices.
+3. Deploy. The first build takes about ten minutes, most of it for downloading five years of prices slowly. Later ones take about three.
 
 The Hobby plan is for non-commercial use, which is also what NSE's terms allow.
 
@@ -108,8 +125,9 @@ The Hobby plan is for non-commercial use, which is also what NSE's terms allow.
 
 - Passwords go to Supabase, which stores only a hash. The session is kept in a cookie that scripts on the page cannot read.
 - The database itself decides who may read a row: each table has row level security, and signed-out visitors have no rights at all.
-- Deleting an account on the site deletes its profile and its watchlists with it, at once.
-- Limits: 20 watchlists per person, 200 stocks on each.
+- Deleting an account on the site deletes its profile, watchlists and saved strategies with it, at once.
+- Limits per person: 20 watchlists with 200 stocks on each, and 50 saved strategies.
+- A strategy that is not saved stays in the browser it was made in. Testing one sends its rules to the site, which does not keep them.
 
 ## Where things are
 
@@ -120,6 +138,7 @@ src/components/terrain  3D terrain and its flat heat map
 src/components/bubbles  3D sector bubbles and their flat version
 src/components/shell    Header, sidebar, search, themes
 src/lib/market          Prices: providers, adjustments, caching, the maths behind each picture
+src/lib/strategy        Strategies: what rules can say, the test engine, costs, saving
 src/lib/account         Signing up, signing in, passwords
 src/lib/watchlists      Reading and changing watchlists
 supabase/migrations     The database: tables, rights and limits
@@ -130,7 +149,8 @@ tests                   Unit tests, browser tests, stand-in NSE server and Supab
 
 - NSE publishes no rate limit or uptime promise for its free server. If it goes down, the last loaded prices stay up with their timestamp.
 - Exchange holidays are not known in advance. On those days the site keeps checking for new prices and shows the last close.
-- Returns do not include dividends.
+- NSE's server returns one price per company and day, and on some days it is a bond or warrant of that company instead of the share. Such days count as days without trading. NTPC (before 16 April 2024) and Britannia (before 6 May 2024) have so few share prices that strategy tests only use them from then on. NSE's other tools give the same bond prices, so these days cannot be filled from there.
+- Returns and strategy tests do not include dividends.
 - BSE prices are not included, because no free source with suitable terms was found.
 
 ## Licences

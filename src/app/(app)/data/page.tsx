@@ -4,6 +4,7 @@ import { DataStamp, StatusTag } from "@/components/ui/data-stamp";
 import { formatDate, formatTimestamp } from "@/lib/format";
 import { getMarketDataset } from "@/lib/market/service";
 import { AMFI_WINDOW, UNIVERSE } from "@/lib/market/universe";
+import { RATES } from "@/lib/strategy/costs";
 
 export const metadata: Metadata = {
   title: "Data and methods",
@@ -69,6 +70,42 @@ export default async function DataPage() {
         </Row>
       </dl>
 
+      <h2 id="tests" className="mt-12 scroll-mt-20 text-xl">
+        How a strategy is tested
+      </h2>
+      <dl className="mt-4 divide-y divide-line border-y border-line">
+        <Row term="Prices">
+          Daily prices from NSE, up to four years for the test and one more before it, so that slow averages have settled.
+          They are adjusted for splits, bonuses and demergers. The newest close is included.
+        </Row>
+        <Row term="Buying">
+          Rules are checked at the close and orders are filled at the next day&apos;s opening price, so a test never uses a
+          price that was not known yet. Only whole shares are bought. Each place gets an equal part of the money. When too
+          few places are free, the stocks with the most money traded that day go first. A stock that was sold is bought
+          again only after its buy rules have stopped being true once.
+        </Row>
+        <Row term="Selling">
+          Sell rules and the time limit also act at the next opening price. Stop-losses and targets act during the day; a day
+          that opens beyond the limit is filled at that opening price. If a day reaches both, the stop-loss is assumed to
+          have come first, because daily prices do not show the order. A trailing stop follows the highest price of the days
+          before.
+        </Row>
+        <Row term="Costs">
+          Counted on every order at the rates of {RATES.checked}: transaction tax of 0.1%, NSE&apos;s charge of 0.00307%,
+          SEBI&apos;s fee of 0.0001%, stamp duty of 0.015% on buying, GST of 18% on the charges, and ₹15.34 for the demat
+          account on each sale. Brokerage and slippage are up to you. Older trades are charged the same rates, although some
+          have changed over the years. Income tax is not counted.
+        </Row>
+        <Row term="Bought and kept">
+          The comparison: the same money, spread equally over the same stocks at the first opening price of the test, with
+          the same buying costs, and never sold. Stocks without a price on that day are left out of it.
+        </Row>
+        <Row term="Not counted">
+          Dividends, on either side. Companies that shrank or left the market are also missing: only today&apos;s{" "}
+          {UNIVERSE.length} are tested, and choosing them with hindsight makes every result look better.
+        </Row>
+      </dl>
+
       <h2 className="mt-12 text-xl">What is not covered</h2>
       <ul className="mt-4 list-disc space-y-2 pl-5 text-ink-2">
         <li>
@@ -79,6 +116,11 @@ export default async function DataPage() {
           themes but are not the official index lists.
         </li>
         <li>Prices are from NSE. BSE prices are not included.</li>
+        <li>
+          On some days NSE&apos;s free server gives the price of a company&apos;s bond or warrant instead of its share. Those
+          days count as days without trading. After more than a month of them, strategy tests only use the stock from
+          then on.
+        </li>
         <li>
           NSE offers this data for information and learning. It must not be used for real-time trading or in a commercial
           product.

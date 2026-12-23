@@ -76,7 +76,7 @@ describe("database", () => {
   });
 
   it("gives signed-out visitors no rights at all", async () => {
-    for (const table of ["profiles", "watchlists", "watchlist_stocks"])
+    for (const table of ["profiles", "watchlists", "watchlist_stocks", "strategies"])
       await expect(as(null, `select * from ${table}`)).rejects.toThrow("permission denied");
     await expect(as(null, "select delete_own_account()")).rejects.toThrow("permission denied");
     await expect(as(null, "insert into watchlists (name) values ('x')")).rejects.toThrow("permission denied");
@@ -133,12 +133,35 @@ describe("database", () => {
     await expect(as(RAVI, "insert into watchlist_stocks (watchlist_id, symbol) values ($1, 'S201')", [list])).rejects.toThrow("up to 200 stocks");
   });
 
+  it("keeps saved strategies private, small, few and uniquely named", async () => {
+    const save = (user: string, name: string, rules: unknown = { years: 4 }) =>
+      as<{ id: string }>(user, "insert into strategies (name, rules) values ($1, $2) returning id", [name, JSON.stringify(rules)]);
+    const [{ id }] = await save(ASHA, "Breakout");
+    await save(RAVI, "Breakout");
+
+    expect(await as(RAVI, "select * from strategies where id = $1", [id])).toEqual([]);
+    expect(await as(RAVI, "update strategies set name = 'taken' where id = $1 returning id", [id])).toEqual([]);
+    expect(await as(RAVI, "delete from strategies where id = $1 returning id", [id])).toEqual([]);
+    await expect(as(ASHA, "update strategies set user_id = $1", [RAVI])).rejects.toThrow("permission denied");
+    await expect(as(ASHA, "insert into strategies (name, rules, user_id) values ('x', '{}', $1)", [RAVI])).rejects.toThrow("permission denied");
+
+    await expect(save(ASHA, "BREAKOUT")).rejects.toThrow("duplicate");
+    for (const wrong of ["", " padded", "x".repeat(61)]) await expect(save(ASHA, wrong)).rejects.toThrow("check constraint");
+    for (const wrong of [[], "text", { note: "x".repeat(16_000) }]) await expect(save(ASHA, "Odd", wrong)).rejects.toThrow("check constraint");
+
+    expect(await as(ASHA, "update strategies set rules = '{\"years\": 2}' where id = $1 returning rules", [id])).toEqual([{ rules: { years: 2 } }]);
+    await as(RAVI, "insert into strategies (name, rules) select 'Plan ' || n, '{}' from generate_series(1, 49) n");
+    await expect(save(RAVI, "One more")).rejects.toThrow("up to 50 strategies");
+  });
+
   it("deletes only the caller's account, with everything in it", async () => {
     await as(RAVI, "select delete_own_account()");
     const { rows } = await db.query("select email from auth.users where id = any($1)", [[ASHA, RAVI]]);
     expect(rows).toEqual([{ email: "asha@example.test" }]);
     expect((await db.query("select 1 from watchlists where user_id = $1", [RAVI])).rows).toEqual([]);
     expect((await db.query("select 1 from watchlist_stocks where user_id = $1", [RAVI])).rows).toEqual([]);
+    expect((await db.query("select 1 from strategies where user_id = $1", [RAVI])).rows).toEqual([]);
     expect(await as(ASHA, "select name from watchlists")).toEqual([{ name: "My watchlist" }]);
+    expect(await as(ASHA, "select name from strategies")).toEqual([{ name: "Breakout" }]);
   });
 });

@@ -4,16 +4,17 @@ import { Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
+import { LIST_NAME_MAX } from "@/lib/account/rules";
 import { stampOf, summarise, type DataStamp as Stamp, type StockSummary } from "@/lib/market/summary";
 import { useMarketData } from "@/lib/market/use-market-data";
 import { createList, deleteList, renameList } from "@/lib/watchlists/actions";
 import type { Watchlist } from "@/lib/watchlists/data";
 import { Notice } from "../account/form-parts";
+import { NameForm } from "../account/name-form";
 import { Button } from "../ui/button";
 import { DataStamp } from "../ui/data-stamp";
 import { Dialog } from "../ui/dialog";
 import { IconButton } from "../ui/icon-button";
-import { ListNameForm } from "./name-form";
 import { StockPicker } from "./stock-picker";
 import { useListActions } from "./use-list-actions";
 import { WatchlistTable } from "./watchlist-table";
@@ -108,7 +109,9 @@ export function WatchlistBoard({ saved, initial, stamp }: { saved: Watchlist[]; 
       <p className="mt-6 text-sm text-ink-2">{current.sourceNote}</p>
 
       <Dialog open={open === "create"} onClose={close} title="New list">
-        <ListNameForm
+        <NameForm
+          label="List name"
+          max={LIST_NAME_MAX}
           action="Create"
           pending={pending}
           problem={problem}
@@ -127,7 +130,9 @@ export function WatchlistBoard({ saved, initial, stamp }: { saved: Watchlist[]; 
       {list && (
         <>
           <Dialog open={open === "rename"} onClose={close} title="Rename this list">
-            <ListNameForm
+            <NameForm
+              label="List name"
+              max={LIST_NAME_MAX}
               name={list.name}
               action="Save"
               pending={pending}

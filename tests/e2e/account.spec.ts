@@ -1,43 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
-import type { APIRequestContext, Page } from "@playwright/test";
+import { newAddress, newestLink, PASSWORD, password, signIn, signOut, signUp, SUPABASE } from "./people";
 import { expect, test } from "./support";
-
-const SUPABASE = "http://127.0.0.1:54322";
-const PASSWORD = "correct horse 9";
-let people = 0;
-const newAddress = () => `person${Date.now()}-${(people += 1)}@example.test`;
-
-/** The link in the newest email to this address. */
-async function newestLink(request: APIRequestContext, address: string): Promise<string> {
-  const response = await request.get(`${SUPABASE}/mailbox?to=${encodeURIComponent(address)}`);
-  expect(response.status()).toBe(200);
-  return ((await response.json()) as { link: string }).link;
-}
-
-const password = (page: Page, label = "Password") => page.getByRole("textbox", { name: label, exact: true });
-
-async function signUp(page: Page, address: string, next = "/watchlists") {
-  await page.goto(`/sign-up?next=${encodeURIComponent(next)}`);
-  await page.getByLabel("Your name").fill("Asha Rao");
-  await page.getByLabel("Email").fill(address);
-  await password(page).fill(PASSWORD);
-  await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByText("We sent an email to")).toBeVisible();
-  await page.goto(await newestLink(page.request, address));
-  await expect(page).toHaveURL(next);
-}
-
-async function signIn(page: Page, address: string, secret = PASSWORD) {
-  await page.getByLabel("Email").fill(address);
-  await password(page).fill(secret);
-  await page.getByRole("button", { name: "Sign in" }).click();
-}
-
-const signOut = async (page: Page) => {
-  await page.goto("/account");
-  await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page.getByRole("banner").getByRole("link", { name: "Sign in" })).toBeVisible();
-};
 
 test("signing up, confirming, signing out and in again", async ({ page }) => {
   const address = newAddress();
@@ -248,7 +211,7 @@ test("the database only gives people their own rows", async ({ request }) => {
 
   // Without signing in there is nothing to see. The local database grants every role every right when it starts, so
   // only row level security is tested here. tests/unit/database.test.ts tests that signed-out visitors have no rights.
-  for (const table of ["profiles", "watchlists", "watchlist_stocks"])
+  for (const table of ["profiles", "watchlists", "watchlist_stocks", "strategies"])
     expect(await (await request.get(`${SUPABASE}/rest/v1/${table}`, { headers: { apikey: key } })).json(), table).toEqual([]);
 });
 

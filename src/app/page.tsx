@@ -12,10 +12,10 @@ const BUILT = [
   ["Dashboard", "Indices, the biggest movers and how the sectors compare."],
   ["Stock pages", "Candlestick chart, moving averages, returns over five periods and sector peers."],
   ["Stock table", "Sort and filter all tracked stocks by return, volume or sector."],
-  ...(accountsEnabled ? [["Accounts and watchlists", "Free. Your lists follow you to every device you sign in on."]] : []),
+  ["Strategy builder and backtesting", "Rules without code, tested on four years of prices with trading costs included."],
+  ...(accountsEnabled ? [["Accounts and watchlists", "Free. Your lists and strategies follow you to every device you sign in on."]] : []),
 ];
 const NEXT = [
-  ["Strategy builder and backtesting", "Rules without code, tested with trading costs included."],
   ["Paper trading, scanner and alerts", "Simulated orders only."],
   ["AI assistant and strategy marketplace", "Last, once the tools they rely on exist."],
 ];

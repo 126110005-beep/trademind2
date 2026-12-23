@@ -3,6 +3,7 @@ import { z } from "zod";
 /** The database enforces the same lengths; checking here gives a clearer message. */
 export const NAME_MAX = 60;
 export const LIST_NAME_MAX = 40;
+export const STRATEGY_NAME_MAX = 60;
 export const PASSWORD_MIN = 8;
 
 const line = (text: string) => text.replace(/\s+/g, " ").trim();
@@ -15,12 +16,14 @@ export const passwordRule = z
   .refine((text) => new TextEncoder().encode(text).length <= 72);
 export const displayNameRule = z.string().transform(line).pipe(z.string().min(1).max(NAME_MAX));
 export const listNameRule = z.string().transform(line).pipe(z.string().min(1).max(LIST_NAME_MAX));
+export const strategyNameRule = z.string().transform(line).pipe(z.string().min(1).max(STRATEGY_NAME_MAX));
 
 export const WRONG = {
   email: "Enter an email address, such as name@example.com.",
   password: `Use at least ${PASSWORD_MIN} characters, and no more than 72.`,
   displayName: `Enter a name of up to ${NAME_MAX} characters.`,
   listName: `Enter a name of up to ${LIST_NAME_MAX} characters.`,
+  strategyName: `Enter a name of up to ${STRATEGY_NAME_MAX} characters.`,
 };
 
 const waitFor = (seconds: number) => (seconds > 1 ? `${seconds} seconds` : "a second");

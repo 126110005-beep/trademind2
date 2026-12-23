@@ -4,7 +4,7 @@ import path from "node:path";
 import { z } from "zod";
 import type { DailyBar } from "./adjust";
 import { addDays, addMonths, istClock } from "./calendar";
-import { mapLimit, NseMcpClient, NseRefusedError } from "./nse-mcp";
+import { mapLimit, NseMcpClient, NseMcpError, NseRefusedError } from "./nse-mcp";
 import type { IndexId } from "./types";
 import { INDICES, UNIVERSE } from "./universe";
 
@@ -14,8 +14,8 @@ import { INDICES, UNIVERSE } from "./universe";
  * here; a running site only asks for the sessions that came after.
  */
 
-const BASE_URL = process.env.NSE_MCP_BASE_URL || "https://mcp.nseindia.in";
-const CONCURRENCY = 4;
+export const BASE_URL = process.env.NSE_MCP_BASE_URL || "https://mcp.nseindia.in";
+export const CONCURRENCY = 4;
 /** An overnight move this large may be a split or bonus, so NSE's list of corporate actions is checked. */
 const GAP = 0.05;
 
@@ -28,7 +28,7 @@ const actionSchema = z.object({
   purpose: z.string(),
   adjustmentFactor: z.number(),
 });
-const stockSchema = z.object({
+export const stockSchema = z.object({
   /** Prices as traded: [date, open, high, low, close, volume], oldest first. */
   bars: z.array(barSchema).min(1),
   actions: z.array(actionSchema),
@@ -107,16 +107,22 @@ const historySchema = z.object({
   next_end_date: z.string().nullish(),
 });
 
-/** Trading days for one stock, both ends included. */
-async function fetchBars(client: NseMcpClient, symbol: string, from: string, to: string): Promise<StoredStock["bars"]> {
+/** How NSE says that a stock was not traded in the months asked for. */
+export const isNothingFound = (error: unknown) => error instanceof NseMcpError && /not found|no data/i.test(error.message);
+
+/** Trading days for one stock, both ends included. A stock that listed later simply starts later. */
+export async function fetchBars(client: NseMcpClient, symbol: string, from: string, to: string): Promise<StoredStock["bars"]> {
   const bars = new Map<string, StoredStock["bars"][number]>();
   let endDate: string | null | undefined = to;
-  // The server returns at most three months per call and says where to continue.
-  for (let page = 0; page < 6 && endDate && endDate >= from; page += 1) {
+  // The server returns at most three months per call and says where to continue. Twenty-four calls are six years.
+  for (let page = 0; page < 24 && endDate && endDate >= from; page += 1) {
     const months = from > addMonths(endDate, -1) ? 1 : 3;
-    const reply: z.infer<typeof historySchema> = historySchema.parse(
-      await client.call("get_stock_history", { symbol, months, endDate }),
-    );
+    const answer = await client.call("get_stock_history", { symbol, months, endDate }).catch((error: unknown) => {
+      if (bars.size > 0 && isNothingFound(error)) return null;
+      throw error;
+    });
+    if (!answer) break;
+    const reply: z.infer<typeof historySchema> = historySchema.parse(answer);
     for (const { date, series, open: first, high, low, close, volume } of reply.data) {
       if (series !== "EQ" || close <= 0 || date < from) continue;
       const open = first || close;
@@ -150,6 +156,10 @@ async function fetchIndex(client: NseMcpClient, indexName: string, from: string,
 
 const actionsSchema = z.object({ actions: z.array(actionSchema) });
 
+export async function fetchActions(client: NseMcpClient, symbol: string, fromDate: string, toDate: string) {
+  return actionsSchema.parse(await client.call("get_corporate_actions", { symbol, fromDate, toDate })).actions;
+}
+
 /**
  * Sessions after the stored ones, plus any corporate actions behind their overnight jumps.
  * `previousClose` is the last stored close, so a split on the first new day is noticed too.
@@ -167,10 +177,7 @@ async function fetchStock(
     return before !== undefined && Math.abs(open / before - 1) > GAP;
   });
   if (!jumped) return { bars, actions: [] };
-  const { actions } = actionsSchema.parse(
-    await client.call("get_corporate_actions", { symbol, fromDate: from, toDate: to }),
-  );
-  return { bars, actions };
+  return { bars, actions: await fetchActions(client, symbol, from, to) };
 }
 
 /** Joins two stretches of history. Where they overlap, each session and corporate action counts once. */
@@ -183,7 +190,7 @@ export function joinHistory(older: StoredStock, newer: StoredStock): StoredStock
   };
 }
 
-const lastBar = (stock: StoredStock) => stock.bars[stock.bars.length - 1];
+export const lastBar = (stock: StoredStock) => stock.bars[stock.bars.length - 1];
 
 export const toDailyBars = (stock: StoredStock): DailyBar[] =>
   stock.bars.map(([date, open, high, low, close, volume]) => ({ date, open, high, low, close, volume }));

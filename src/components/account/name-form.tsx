@@ -1,18 +1,21 @@
 "use client";
 
 import { useState } from "react";
-import { LIST_NAME_MAX } from "@/lib/account/rules";
-import { Field } from "../account/form-parts";
+import { Field } from "./form-parts";
 import { Button } from "../ui/button";
 
-/** Asks for a list's name, for new lists and for renaming. */
-export function ListNameForm({
+/** Asks for the name of something that is saved, when it is made and when it is renamed. */
+export function NameForm({
+  label,
+  max,
   name = "",
   action,
   pending,
   problem,
   onSubmit,
 }: {
+  label: string;
+  max: number;
   name?: string;
   action: string;
   pending: boolean;
@@ -30,11 +33,11 @@ export function ListNameForm({
       className="flex flex-wrap items-start gap-3"
     >
       <Field
-        label="List name"
+        label={label}
         name="name"
         value={value}
         onChange={(event) => setValue(event.target.value)}
-        maxLength={LIST_NAME_MAX}
+        maxLength={max}
         autoComplete="off"
         error={problem}
         className="min-w-48 flex-1"

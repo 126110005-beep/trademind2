@@ -8,6 +8,19 @@ export function formatPrice(value: number): string {
   return `₹${rupees.format(value)}`;
 }
 
+/** For amounts where paise are noise. */
+export function formatRupees(value: number): string {
+  const rounded = Math.round(Math.abs(value));
+  return `${value < 0 && rounded > 0 ? MINUS : ""}₹${whole.format(rounded)}`;
+}
+
+/** For chart axes: "₹5.2 lakh". */
+export function formatRupeesShort(value: number): string {
+  if (value >= 1e7) return `₹${Number((value / 1e7).toFixed(2))} cr`;
+  if (value >= 1e5) return `₹${Number((value / 1e5).toFixed(2))} lakh`;
+  return formatRupees(value);
+}
+
 export function formatPercent(value: number, digits = 2): string {
   const rounded = Number(Math.abs(value).toFixed(digits));
   const sign = rounded === 0 ? "" : value > 0 ? "+" : MINUS;

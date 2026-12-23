@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "npm run data:history && next dev",
-    "build": "npm run data:history && next build",
+    "build": "npm run data:history -- --archive && next build",
     "start": "next start",
     "lint": "eslint --max-warnings=0",
     "typecheck": "next typegen && tsc --noEmit",

@@ -119,7 +119,23 @@ The Hobby plan is for non-commercial use, which is also what NSE's terms allow.
 2. In its SQL editor, run each file in `supabase/migrations/`, oldest first.
 3. Under Authentication, URL Configuration, set the site URL to your site's address and add `https://<your address>/auth/confirm**` to the redirect URLs.
 4. In Vercel, add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to the project's environment variables, then deploy again.
-5. Connect an email service under Authentication, Emails, SMTP. Supabase's built-in sender only writes to members of your own Supabase organization, two emails an hour, so nobody else can confirm an address or reset a password without this.
+5. Connect an email service, as below. Supabase's built-in sender only writes to members of your own Supabase organization, two emails an hour, so nobody else can confirm an address or reset a password without this.
+
+### Email
+
+Enter the service's details in Supabase, under Authentication, Emails, SMTP Settings. They stay there: the site never needs them, so keep the password out of this repository and out of Vercel.
+
+**Without a domain of your own**, send through Gmail:
+
+1. Make a Gmail account just for the site. Everyone who signs up sees its address, and Supabase gets a password that opens its mailbox.
+2. Turn on [2-Step Verification](https://myaccount.google.com/security) for it, then create an [app password](https://myaccount.google.com/apppasswords).
+3. In Supabase, turn on custom SMTP. Both the sender email and the username are the Gmail address, the host is `smtp.gmail.com`, the port is `587`, and the password is the app password without spaces.
+
+Gmail sends about 500 emails a day. Changing the account's password cancels the app password, so make a new one afterwards. Brevo and Resend need a domain: Brevo replaces a Gmail sender with an address of its own, and Resend writes only to you until you verify one.
+
+**With a domain**, use any service that offers SMTP, verify the domain there and send from an address on it. Emails then come from your own name and are less likely to be taken for spam.
+
+Supabase allows 30 emails an hour once a service is connected. Change that under Authentication, Rate Limits.
 
 ## Accounts and privacy
 

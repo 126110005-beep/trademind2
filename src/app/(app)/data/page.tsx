@@ -98,7 +98,8 @@ export default async function DataPage() {
         </Row>
         <Row term="Bought and kept">
           The comparison: the same money, spread equally over the same stocks at the first opening price of the test, with
-          the same buying costs, and never sold. Stocks without a price on that day are left out of it.
+          the same buying costs, and never sold. A stock without a price on that day is bought at its next one. Stocks
+          whose prices only start later in the test are left out.
         </Row>
         <Row term="Not counted">
           Dividends, on either side. Companies that shrank or left the market are also missing: only today&apos;s{" "}

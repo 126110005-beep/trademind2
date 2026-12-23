@@ -64,6 +64,8 @@ export function explainAuthError(error: { code?: string; status?: number; messag
       return "You have been signed out. Sign in again.";
     default:
       console.error(`[account] ${error.code ?? error.status ?? "unknown"}: ${error.message}`);
+      // Supabase has no code of its own for an email service that refused, such as after its password was changed.
+      if (/^error sending\b/i.test(error.message)) return "We could not send you an email just now. Try again later.";
       return "The account service did not answer. Try again in a minute.";
   }
 }

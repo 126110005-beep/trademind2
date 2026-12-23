@@ -149,7 +149,7 @@ tests                   Unit tests, browser tests, stand-in NSE server and Supab
 
 - NSE publishes no rate limit or uptime promise for its free server. If it goes down, the last loaded prices stay up with their timestamp.
 - Exchange holidays are not known in advance. On those days the site keeps checking for new prices and shows the last close.
-- NSE's server returns one price per company and day, and on some days it is a bond or warrant of that company instead of the share. Such days count as days without trading. NTPC (until March 2024) and Britannia (until May 2024) have so few share prices that strategy tests only use them after that.
+- NSE's server returns one price per company and day, and on some days it is a bond or warrant of that company instead of the share. Such days count as days without trading. NTPC (before 16 April 2024) and Britannia (before 6 May 2024) have so few share prices that strategy tests only use them from then on. NSE's other tools give the same bond prices, so these days cannot be filled from there.
 - Returns and strategy tests do not include dividends.
 - BSE prices are not included, because no free source with suitable terms was found.
 

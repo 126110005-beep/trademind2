@@ -69,4 +69,14 @@ describe("account rules", () => {
     expect(log).toHaveBeenCalledOnce();
     log.mockRestore();
   });
+
+  it("says so when the email service refuses an email", () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    for (const kind of ["confirmation", "recovery"])
+      expect(explainAuthError({ code: "unexpected_failure", status: 500, message: `Error sending ${kind} email` })).toContain(
+        "could not send you an email",
+      );
+    expect(log).toHaveBeenCalledTimes(2);
+    log.mockRestore();
+  });
 });

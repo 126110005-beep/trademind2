@@ -13,7 +13,7 @@ import { isSectorId, SECTORS, sectorName, stockPath } from "@/lib/market/univers
 import { useMarketData } from "@/lib/market/use-market-data";
 import { Change } from "../ui/change";
 import { DataStamp } from "../ui/data-stamp";
-import { Segmented } from "../ui/segmented";
+import { SectorPicker } from "../ui/sector-picker";
 import { Sparkline } from "../ui/sparkline";
 
 type SortKey = "symbol" | "price" | "day" | PeriodId | "volume" | "cap";
@@ -55,9 +55,10 @@ export function StockTable({ initial, stamp }: { initial: StockSummary[]; stamp:
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<{ key: SortKey; ascending: boolean }>({ key: "1Y", ascending: false });
 
+  const present = new Set(stocks.map((stock) => stock.sector));
   const sectors = [
-    { id: "all" as const, label: "All" },
-    ...SECTORS.filter(({ id }) => stocks.some((stock) => stock.sector === id)).map(({ id, name }) => ({ id, label: name })),
+    { id: "all" as const, name: "All sectors", label: "All" },
+    ...SECTORS.filter(({ id }) => present.has(id)),
   ];
   const columns = COLUMNS.filter(({ key }) => key !== "cap" || stocks.some((stock) => stock.capCr !== null));
 
@@ -97,15 +98,11 @@ export function StockTable({ initial, stamp }: { initial: StockSummary[]; stamp:
             className="w-full bg-transparent text-base outline-none placeholder:text-ink-3 md:text-sm"
           />
         </label>
-        <div className="no-scrollbar overflow-x-auto max-md:-mx-4 max-md:w-[calc(100%+2rem)] max-md:px-4">
-          <Segmented
-            legend="Sector"
-            options={sectors}
-            value={sector}
-            onChange={(next) => router.replace(next === "all" ? "/stocks" : `/stocks?sector=${next}`, { scroll: false })}
-            className="max-md:w-max"
-          />
-        </div>
+        <SectorPicker
+          options={sectors}
+          value={sector}
+          onChange={(next) => router.replace(next === "all" ? "/stocks" : `/stocks?sector=${next}`, { scroll: false })}
+        />
         <label className="flex h-11 w-full items-center gap-3 md:hidden">
           <span className="text-sm text-ink-2">Sort by</span>
           <select
@@ -162,7 +159,10 @@ export function StockTable({ initial, stamp }: { initial: StockSummary[]; stamp:
                   <Link href={stockPath(stock.symbol)} className="ticker text-[0.9375rem] after:absolute after:inset-0">
                     {stock.symbol}
                   </Link>
-                  <span className="block max-w-[11rem] truncate text-ink-2">{stock.name}</span>
+                  {/* A phone has room for the symbol, the price and one return, so the name gives way. */}
+                  <span className="block max-w-[6.5rem] truncate text-ink-2 min-[26rem]:max-w-[11rem]">
+                    {stock.name}
+                  </span>
                 </th>
                 <td className="px-3 max-sm:hidden">
                   <Sparkline values={stock.spark} className="h-7 w-20" />

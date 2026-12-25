@@ -1,14 +1,15 @@
 import type { IndexId, SectorId, StockMeta } from "./types";
 
-export const SECTORS: { id: SectorId; name: string }[] = [
-  { id: "bank", name: "Banks" },
-  { id: "it", name: "IT" },
-  { id: "pharma", name: "Pharma" },
-  { id: "auto", name: "Auto" },
-  { id: "energy", name: "Energy" },
-  { id: "fmcg", name: "FMCG" },
-  { id: "metal", name: "Metals" },
-  { id: "realty", name: "Realty" },
+/** `label` is for places too narrow for the full name, such as the quick sector buttons on a phone. */
+export const SECTORS: { id: SectorId; name: string; label: string }[] = [
+  { id: "bank", name: "Banks", label: "Banks" },
+  { id: "it", name: "IT", label: "IT" },
+  { id: "pharma", name: "Pharma", label: "Pharma" },
+  { id: "auto", name: "Auto", label: "Auto" },
+  { id: "energy", name: "Energy", label: "Energy" },
+  { id: "fmcg", name: "FMCG", label: "FMCG" },
+  { id: "metal", name: "Metals", label: "Metals" },
+  { id: "realty", name: "Realty", label: "Realty" },
 ];
 
 /** Names as NSE spells them, used to ask for prices. */
@@ -123,7 +124,7 @@ export function sectorOptions(stocks: { symbol: string }[] = []): { id: SectorId
   const present = new Set(stocks.map(({ symbol }) => findStock(symbol)?.sector));
   return [
     { id: "all", name: "All sectors", label: "All" },
-    ...SECTORS.filter(({ id }) => present.has(id)).map(({ id, name }) => ({ id, name, label: name })),
+    ...SECTORS.filter(({ id }) => present.has(id)),
   ];
 }
 

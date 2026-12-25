@@ -22,6 +22,8 @@ export interface PlacedBubble {
   z: number;
   r: number;
   tone: number;
+  /** The stock's move over the period, in percent. */
+  change: number;
   bubble: Bubble;
 }
 
@@ -79,6 +81,7 @@ export function layoutBubbles(frame: BubbleFrame, columns: number): BubbleLayout
           z: centre.z + dz - ring.y,
           r: r - GAP,
           tone: bubbleTone(bubble.change, frame.span),
+          change: bubble.change,
           bubble,
         });
       }
@@ -87,6 +90,57 @@ export function layoutBubbles(frame: BubbleFrame, columns: number): BubbleLayout
     z += depths[i] + AISLE;
   });
   return { bubbles, sectors, toY };
+}
+
+/** Room around each bubble in the flat view, where they all stand level, in units of the largest radius. */
+const FLAT_GAP = 0.07;
+
+/**
+ * The same bubbles for the flat, two-dimensional view: lying in rows like the lines of a paragraph,
+ * largest first, as square a block as can be. All of them are level, so this ignores where the 3D
+ * scene stands its sectors; it only needs their bubbles.
+ */
+export function layoutFlat(bubbles: Pick<PlacedBubble, "bubble" | "tone" | "change">[]): PlacedBubble[] {
+  const largest = Math.sqrt(Math.max(...bubbles.map(({ bubble }) => bubble.size)));
+  const circles = bubbles.map(({ bubble, tone, change }) => ({ bubble, tone, change, r: Math.sqrt(bubble.size) / largest }));
+  const gap = FLAT_GAP;
+  const widest = Math.max(...circles.map(({ r }) => r)) * 2 + gap;
+  const area = circles.reduce((sum, { r }) => sum + (r * 2 + gap) ** 2, 0);
+  // The narrowest block that is about as tall as it is wide, and always room for the widest bubble.
+  const target = Math.max(widest, Math.sqrt(area) * 1.04);
+
+  const placed: PlacedBubble[] = [];
+  let top = 0;
+  let row: typeof circles = [];
+  const stand = () => {
+    if (row.length === 0) return;
+    const deep = Math.max(...row.map(({ r }) => r));
+    const wide = row.reduce((sum, { r }) => sum + r * 2 + gap, -gap);
+    let x = -wide / 2;
+    for (const circle of row) {
+      placed.push({ slot: slots.get(circle.bubble.stock.symbol)!, x: x + circle.r, y: 0, z: top + deep, r: circle.r, tone: circle.tone, change: circle.change, bubble: circle.bubble });
+      x += circle.r * 2 + gap;
+    }
+    top += deep * 2 + gap;
+    row = [];
+  };
+  let used = 0;
+  for (const circle of [...circles].sort((a, b) => b.r - a.r || a.bubble.stock.symbol.localeCompare(b.bubble.stock.symbol))) {
+    const width = circle.r * 2;
+    if (row.length > 0 && used + gap + width > target) {
+      // Even the row out across the block, unless it is already nearly full.
+      stand();
+      used = 0;
+    }
+    used += (row.length > 0 ? gap : 0) + width;
+    row.push(circle);
+  }
+  stand();
+  // Centre the block, whatever its width turned out to be.
+  const left = Math.min(...placed.map(({ x, r }) => x - r));
+  const right = Math.max(...placed.map(({ x, r }) => x + r));
+  const bottom = top - gap;
+  return placed.map((bubble) => ({ ...bubble, x: bubble.x - (left + right) / 2, z: bubble.z - bottom / 2 }));
 }
 
 type Vec = { x: number; y: number; z: number };

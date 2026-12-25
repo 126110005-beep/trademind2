@@ -15,6 +15,8 @@ interface Props<Spot extends { symbol: string }> {
   /** Names the section, and heads it in full window mode. */
   name: string;
   heading: ReactNode;
+  /** Something about the prices, under their time. Only the 3D view shows it in place. */
+  glance?: ReactNode;
   about: Record<"3d" | "2d", string>;
   stamp: Pick<Stamp, "status" | "asOf">;
   /** What the 3D stage is and which keys work on it, for screen readers. */
@@ -37,8 +39,9 @@ interface Props<Spot extends { symbol: string }> {
 /** Heading, 3D or 2D view, details card, toolbar and filters, on every screen size. */
 export function SceneFrame<Spot extends { symbol: string }>({ stage, ...props }: Props<Spot>) {
   const { name, heading, about, stamp, instructions, onArrow, failed, retry, loaded } = props;
-  const { scene, flat, flatName, card, legend, controls, notes } = props;
+  const { scene, flat, flatName, card, legend, controls, notes, glance } = props;
   const { top, bottom, scene: handle } = stage.refs;
+  const { topStyle } = stage;
   const { view, capability, wide, pinned, ready, zoomHint } = stage;
   const { expanded, panMode } = stage.sceneProps;
   // Until the device is known the page has the shape of the 3D view, so most screens never jump.
@@ -52,11 +55,13 @@ export function SceneFrame<Spot extends { symbol: string }>({ stage, ...props }:
       aria-label={is3d ? instructions : undefined}
       onKeyDown={is3d ? (event) => stage.onKeyDown(event, onArrow) : undefined}
       onPointerDown={stage.onTouched}
+      style={is3d && !expanded ? topStyle : undefined}
       data-ready={is3d && ready ? "true" : undefined}
       className={cx(
         is3d
-          ? "relative min-h-0 max-md:h-[48svh] max-md:min-h-84 max-md:[&_canvas]:mask-t-from-92% md:absolute md:inset-0 [&_canvas]:cursor-grab focus-visible:-outline-offset-2"
+          ? "relative min-h-0 max-md:h-[48svh] max-md:min-h-84 max-md:[&_canvas]:mask-t-from-92% md:absolute md:inset-x-0 md:bottom-0 [&_canvas]:cursor-grab focus-visible:-outline-offset-2"
           : "relative w-full max-w-[90rem] px-4 pt-3 pb-10 md:px-8",
+        is3d && "md:top-(--scene-top,0px)",
         expanded && (is3d ? "max-md:h-auto max-md:flex-1" : "flex-1 overflow-y-auto"),
       )}
     >
@@ -161,31 +166,34 @@ export function SceneFrame<Spot extends { symbol: string }>({ stage, ...props }:
       aria-label={name}
       className={cx(
         "bg-linear-to-b from-bg to-bg-deep",
+        // The picture is as tall as the screen allows, save in full window mode, where it is the whole
+        // screen. The home page has a line about the market under its heading, so its picture has that much less.
+        !expanded &&
+          (glance ? "md:h-[clamp(43rem,calc(100dvh-3.5rem),66rem)]" : is3d && "md:h-[clamp(38rem,calc(100dvh-3.5rem),62rem)]"),
         expanded ? "fixed inset-0 z-50 flex flex-col" : "relative flex flex-col",
-        is3d && !expanded && "md:h-[clamp(38rem,calc(100dvh-3.5rem),62rem)]",
       )}
     >
-      <div ref={top} className="pointer-events-none relative z-10 w-fit px-4 pt-6 md:px-8 md:pt-8">
+      <div ref={top} className={cx("pointer-events-none relative z-10 px-4 pt-6 md:px-8 md:pt-8", !glance && "w-fit")}>
         {expanded ? (
           <h2 className="text-xl">{name}</h2>
         ) : (
           <>
-            {heading}
-            <p className="mt-2.5 max-w-xl text-ink-2">{about[view ?? "3d"]}</p>
+            <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-4">
+              <div>
+                {heading}
+                <p className="mt-2.5 max-w-xl text-ink-2">{about[view ?? "3d"]}</p>
+              </div>
+              {/* Beside the heading on wide screens, under the time of the prices on small ones. */}
+              {glance && <div className="pointer-events-auto max-md:hidden md:pt-2">{glance}</div>}
+            </div>
           </>
         )}
         <DataStamp {...stamp} className="pointer-events-auto mt-3" />
+        {glance && <div className="pointer-events-auto md:hidden">{glance}</div>}
       </div>
 
       {/* The flat view is longer than the screen, so its filters come first. Keys keep the focus in place. */}
       {is3d ? [stageArea, toolbar, filters] : [filters, stageArea]}
     </section>
-  );
-}
-
-/** Filters that can be wider than a phone scroll sideways, edge to edge. */
-export function ScrollRow({ children }: { children: ReactNode }) {
-  return (
-    <div className="no-scrollbar overflow-x-auto max-md:-mx-4 max-md:w-[calc(100%+2rem)] max-md:px-4">{children}</div>
   );
 }

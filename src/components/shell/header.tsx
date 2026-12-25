@@ -5,7 +5,7 @@ import { Menu, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { SECTORS } from "@/lib/market/universe";
+import type { SectorId } from "@/lib/market/types";
 import { SITE_NAME } from "@/lib/site";
 import { IconButton } from "../ui/icon-button";
 import { isActive, navItems } from "./nav-items";
@@ -13,7 +13,7 @@ import { StockSearch, type SearchStock } from "./search";
 import { ThemeToggle } from "./theme-toggle";
 
 /** `account` is the sign-in link or profile button; without it, accounts are off. */
-export function Header({ stocks, account }: { stocks: SearchStock[]; account?: ReactNode }) {
+export function Header({ stocks, sectors, account }: { stocks: SearchStock[]; sectors: { id: SectorId; name: string }[]; account?: ReactNode }) {
   const items = navItems(Boolean(account));
   const pathname = usePathname();
   const [menuOpen, setMenuOpen] = useState(false);
@@ -108,7 +108,7 @@ export function Header({ stocks, account }: { stocks: SearchStock[]; account?: R
                 <nav aria-label="Sectors" className="border-t border-line p-3">
                   <p className="px-3 pb-1 text-sm text-ink-3">Sectors</p>
                   <div className="grid grid-cols-2">
-                    {SECTORS.filter(({ id }) => stocks.some((stock) => stock.sector === id)).map(({ id, name }) => (
+                    {sectors.map(({ id, name }) => (
                       <Link
                         key={id}
                         href={`/stocks?sector=${id}`}

@@ -18,10 +18,11 @@ import {
 import type { MarketDataset, SectorId } from "@/lib/market/types";
 import { sectorOptions } from "@/lib/market/universe";
 import { useMarketData } from "@/lib/market/use-market-data";
-import { SceneFrame, ScrollRow } from "../scene/scene-frame";
+import { SceneFrame } from "../scene/scene-frame";
 import { SceneLoading } from "../scene/states";
 import { StockCard } from "../scene/stock-card";
 import { useStage, type Room } from "../scene/use-stage";
+import { SectorPicker } from "../ui/sector-picker";
 import { Segmented } from "../ui/segmented";
 import { HeatMap } from "./heat-map";
 import type { Spot } from "./types";
@@ -33,11 +34,11 @@ const TerrainScene = dynamic(() => import("./terrain-scene"), {
 
 /** The right side is for the names of the ridges. */
 const ROOM: Room = {
-  wide: { top: 36, right: 190, bottom: 34, left: 64 },
+  wide: { top: 44, right: 190, bottom: 34, left: 64 },
   narrow: { top: 10, right: 104, bottom: 30, left: 22 },
 };
 
-export function TerrainExperience({ stamp, children }: { stamp: Stamp; children: ReactNode }) {
+export function TerrainExperience({ stamp, children, glance }: { stamp: Stamp; children: ReactNode; glance?: ReactNode }) {
   const { dataset, failed, retry } = useMarketData();
   const [period, setPeriod] = useState<PeriodId>("1Y");
   const [metric, setMetric] = useState<MetricId>("change");
@@ -90,6 +91,7 @@ export function TerrainExperience({ stamp, children }: { stamp: Stamp; children:
       stage={stage}
       name="Market terrain"
       heading={children}
+      glance={glance}
       about={{
         "3d": "Each ridge is one NSE stock over time. Green rises above where it started, red falls below. Drag to look around, then choose a ridge to open that stock.",
         "2d": "Each row is one NSE stock over time. Green is above where it started, red is below. Choose a row to open that stock.",
@@ -139,15 +141,7 @@ export function TerrainExperience({ stamp, children }: { stamp: Stamp; children:
       legend={frame && legend(frame, stage.view === "3d")}
       controls={
         <>
-          <ScrollRow>
-            <Segmented
-              legend="Sector"
-              options={sectors}
-              value={sector}
-              onChange={filter(setSector)}
-              className="max-md:w-max"
-            />
-          </ScrollRow>
+          <SectorPicker options={sectors} value={sector} onChange={filter(setSector)} />
           <Segmented legend="Ridge height" options={metrics} value={metric} onChange={filter(setMetric)} className="max-md:w-full" />
           <Segmented legend="Period" options={PERIODS} value={period} onChange={filter(setPeriod)} className="max-md:flex-1" />
         </>

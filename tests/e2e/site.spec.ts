@@ -142,15 +142,22 @@ test("the dashboard compares stocks and sectors over a chosen period", async ({ 
   await expect(page.getByRole("radio", { name: "Banks" })).toBeChecked();
 });
 
-test("the sidebar collapses and stays collapsed", async ({ page }) => {
+test("the menu is there once, at the top, on every page", async ({ page }) => {
+  for (const path of ["/", "/dashboard", "/sectors", "/stocks", "/stocks/RELIANCE", "/strategies", "/data"]) {
+    await page.goto(path);
+    // The page is streamed in, so it is waited for before anything is measured.
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveCount(7);
+    await expect(page.getByRole("complementary")).toHaveCount(0);
+    // The content is centred on the page, with the same room on both sides.
+    const margins = await page.evaluate(() => {
+      const content = document.getElementById("content")!.firstElementChild!.getBoundingClientRect();
+      return [content.left, innerWidth - content.right].map((value) => Math.round(value));
+    });
+    expect(Math.abs(margins[0] - margins[1]), path).toBeLessThanOrEqual(1);
+  }
   await page.goto("/stocks");
-  const sidebar = page.getByRole("complementary");
-  await page.getByRole("button", { name: "Collapse sidebar" }).click();
-  await expect.poll(async () => (await sidebar.boundingBox())!.width).toBeLessThan(70);
-  await page.reload();
-  await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
-  await page.getByRole("button", { name: "Expand sidebar" }).click();
-  await sidebar.getByRole("link", { name: "Pharma" }).click();
+  await page.getByRole("group", { name: "Sector", exact: true }).getByText("Pharma").click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Pharma stocks");
 });
 
@@ -171,3 +178,39 @@ for (const theme of ["dark", "light"]) {
     }
   });
 }
+
+test("the home page says how the market did in its last session", async ({ page, request }) => {
+  await page.goto("/");
+  const line = page.getByRole("main").getByRole("link", { name: /NIFTY 50/ });
+  const reply = (await (await request.get("/api/market/index")).json()) as { value: number; previousClose: number } | null;
+  expect(reply).not.toBeNull();
+  const levels = new Intl.NumberFormat("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const change = ((reply!.value / reply!.previousClose - 1) * 100).toFixed(2);
+  await expect(line).toContainText(`NIFTY 50`);
+  await expect(line).toContainText(levels.format(reply!.value));
+  await expect(line).toContainText(`${change.startsWith("-") ? "" : "+"}${change}%`.replace("-", "−"));
+  await expect(line).toContainText(/\d+ of 48 tracked stocks rose, \d+ fell/);
+  await expect(line.getByText("−0.00%")).toHaveCount(0);
+  // It is right beside the heading on a large screen.
+  const heading = (await page.getByRole("heading", { level: 1 }).boundingBox())!;
+  const box = (await line.boundingBox())!;
+  expect(box.x).toBeGreaterThan(heading.x + heading.width - 2);
+  expect(box.y).toBeLessThan(heading.y + heading.height + 4);
+  // The line and the prices carry the same age, and the link leads to the dashboard.
+  await expect(page.getByTestId("data-status")).toHaveCount(1);
+  await line.click();
+  await expect(page).toHaveURL("/dashboard");
+});
+
+test("the home page's line about the market is still there without an index value", async ({ page }) => {
+  await page.route("**/api/market/index", (route) => route.fulfill({ json: null }));
+  await page.route("**/api/market/terrain", async (route) => {
+    const response = await route.fetch();
+    const data = await response.json();
+    await route.fulfill({ response, json: { ...data, indices: [] } });
+  });
+  await page.goto("/");
+  const line = page.getByRole("main").getByRole("link", { name: /tracked stocks rose/ });
+  await expect(line).toContainText(/\d+ of 48 tracked stocks rose, \d+ fell/);
+  await expect(line).not.toContainText("NIFTY");
+});

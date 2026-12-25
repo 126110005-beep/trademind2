@@ -11,10 +11,11 @@ import type { SectorFilter } from "@/lib/market/terrain";
 import type { MarketDataset } from "@/lib/market/types";
 import { isSectorId, sectorOptions } from "@/lib/market/universe";
 import { useMarketData } from "@/lib/market/use-market-data";
-import { SceneFrame, ScrollRow } from "../scene/scene-frame";
+import { SceneFrame } from "../scene/scene-frame";
 import { SceneLoading } from "../scene/states";
 import { StockCard } from "../scene/stock-card";
 import { useStage, type Room } from "../scene/use-stage";
+import { SectorPicker } from "../ui/sector-picker";
 import { Segmented } from "../ui/segmented";
 import { BubbleMap } from "./bubble-map";
 import type { Spot } from "./types";
@@ -128,9 +129,7 @@ export function BubblesExperience({ stamp, children, sector }: Props & { sector:
       legend={frame && legend(frame, stage.view === "3d")}
       controls={
         <>
-          <ScrollRow>
-            <Segmented legend="Sector" options={sectors} value={sector} onChange={showSector} className="max-md:w-max" />
-          </ScrollRow>
+          <SectorPicker options={sectors} value={sector} onChange={showSector} />
           <Segmented legend="Bubble size" options={sizes} value={size} onChange={filter(setSize)} className="max-md:w-full" />
           <Segmented legend="Period" options={SPANS} value={span} onChange={filter(setSpan)} className="max-md:flex-1" />
         </>

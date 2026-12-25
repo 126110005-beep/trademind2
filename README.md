@@ -152,7 +152,7 @@ src/app                 Pages and API routes
 src/components/scene    What both 3D pictures share: camera, controls, stock card
 src/components/terrain  3D terrain and its flat heat map
 src/components/bubbles  3D sector bubbles and their flat version
-src/components/shell    Header, sidebar, search, themes
+src/components/shell    Header and menu, search, themes
 src/lib/market          Prices: providers, adjustments, caching, the maths behind each picture
 src/lib/strategy        Strategies: what rules can say, the test engine, costs, saving
 src/lib/account         Signing up, signing in, passwords

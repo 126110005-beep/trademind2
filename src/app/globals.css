@@ -183,11 +183,3 @@
     scroll-behavior: auto !important;
   }
 }
-
-/* Sidebar width is chosen before first paint, so it never jumps. */
-:root {
-  --sidebar: 15rem;
-}
-[data-sidebar="collapsed"] {
-  --sidebar: 4rem;
-}

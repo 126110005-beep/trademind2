@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { stockPath } from "@/lib/market/universe";
 import { useTheme } from "../shell/preferences";
 import type { Insets } from "./camera";
@@ -97,6 +97,10 @@ export function useStage<Spot extends { symbol: string }>({ viewKey, room }: { v
         : { ...room.narrow, heading: { right: 0, bottom: 0 } },
     [wide, covered, room],
   );
+  /** The scene on wide screens is given the height below the heading, and whatever it needs on the sides. */
+  const topStyle = wide
+    ? ({ "--scene-top": `${covered.top + 4}px`, left: room.wide.left, right: room.wide.right, top: covered.top + 4 } as CSSProperties)
+    : undefined;
 
   const choose = (next: Spot) => {
     setSelected(next.symbol);
@@ -191,6 +195,7 @@ export function useStage<Spot extends { symbol: string }>({ viewKey, room }: { v
   return {
     // For the frame around the scene.
     refs: { scene, top, bottom },
+    topStyle,
     capability,
     wide,
     view,

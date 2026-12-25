@@ -13,6 +13,7 @@ import { describeStocks, type Strategy } from "@/lib/strategy/schema";
 import { Change } from "../ui/change";
 import { DataStamp } from "../ui/data-stamp";
 import { GrowthChart } from "./growth-chart";
+import { outcomeOf } from "./summary";
 
 const REASONS: Record<Reason, string> = {
   rule: "Sell rule",
@@ -25,40 +26,26 @@ const REASONS: Record<Reason, string> = {
 const FEW_TRADES = 30;
 
 const count = (n: number, one: string) => `${n.toLocaleString("en-IN")} ${n === 1 ? one : `${one}s`}`;
-const points = (value: number) => `${Math.abs(value).toFixed(1)} percentage ${Math.abs(value).toFixed(1) === "1.0" ? "point" : "points"}`;
 
 /** Everything one test found, in the order in which it matters. `strategy` is the one that was tested. */
 export function Results({ result, strategy }: { result: BacktestReply; strategy: Strategy }) {
-  const { strategy: own, holding, counts, average } = result;
-  const lead = holding && own.yearly - holding.yearly;
-  const traded = counts.closed + counts.open > 0;
+  const { average } = result;
+  const { traded, money, sentence, own, holding, counts } = outcomeOf(result);
 
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
         <h2 id="results" tabIndex={-1} className="scroll-mt-20 text-2xl outline-none md:text-3xl">
-          {traded ? `${formatRupees(result.capital)} became ${formatRupees(own.value)}` : "No trades"}
+          {money}
         </h2>
         <DataStamp status={result.status} asOf={result.asOf} />
       </div>
-      <p className="mt-2.5 max-w-2xl text-ink-2">
-        {traded ? (
-          <>
-            From {formatDate(result.from)} to {formatDate(result.to)}, after costs.{" "}
-            {lead !== null &&
-              (Math.abs(lead) < 0.05
-                ? "Buying the same stocks on the first day and keeping them did just as well."
-                : `That is ${points(lead)} a year ${lead > 0 ? "more" : "less"} than buying the same stocks on the first day and keeping them.`)}
-          </>
-        ) : (
-          <NoTrades result={result} />
-        )}
-      </p>
+      <p className="mt-2.5 max-w-2xl text-ink-2">{sentence}</p>
 
       {traded && (
         <>
           <div className="mt-7">
-            <GrowthChart dates={result.dates} worth={result.worth} held={result.held} fall={own.fall} />
+            <GrowthChart dates={result.dates} worth={result.worth} held={result.held} fall={result.strategy.fall} />
           </div>
 
           <table className="num mt-8 w-full border-y border-line text-left">
@@ -144,14 +131,6 @@ export function Results({ result, strategy }: { result: BacktestReply; strategy:
       <Cautions result={result} strategy={strategy} />
     </>
   );
-}
-
-function NoTrades({ result: { from, to, warmUp, counts } }: { result: BacktestReply }) {
-  const span = `From ${formatDate(from)} to ${formatDate(to)}`;
-  if (counts.tooDear) return `${span}, every signal was for a share that cost more than its part of the money. Start with more, or hold fewer stocks at once.`;
-  if (warmUp.needed > warmUp.available)
-    return `${span}, the buy rules were never true. They need ${warmUp.needed} trading days of prices first, so try a longer period or shorter averages.`;
-  return `${span}, the buy rules were never all true at a day's close. Try fewer rules, or values that are easier to reach.`;
 }
 
 const Figures = ({ children }: { children: ReactNode }) => (

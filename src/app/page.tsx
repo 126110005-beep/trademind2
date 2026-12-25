@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
+import { MarketLine } from "@/components/landing/market-line";
 import { SectorSpread } from "@/components/landing/sector-spread";
 import { TerrainExperience } from "@/components/terrain/terrain-experience";
 import { getMarketDataset } from "@/lib/market/service";
@@ -24,7 +25,7 @@ export default async function Home() {
   const dataset = await getMarketDataset();
   return (
     <main id="content" className="flex-1">
-      <TerrainExperience stamp={stampOf(dataset)}>
+      <TerrainExperience stamp={stampOf(dataset)} glance={<MarketLine />}>
         <h1 className="max-w-2xl text-[clamp(1.875rem,1.4rem+1.9vw,2.875rem)]">The Indian market, drawn as terrain</h1>
       </TerrainExperience>
 

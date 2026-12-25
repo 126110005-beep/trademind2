@@ -5,8 +5,7 @@ import { AccountLink } from "@/components/shell/account-link";
 import { Footer } from "@/components/shell/footer";
 import { Header } from "@/components/shell/header";
 import { preferenceScript } from "@/components/shell/preference-script";
-import { getMarketDataset } from "@/lib/market/service";
-import { findStock } from "@/lib/market/universe";
+import { SECTORS, UNIVERSE } from "@/lib/market/universe";
 import { SITE_NAME } from "@/lib/site";
 import { accountsEnabled } from "@/lib/supabase/config";
 import "./globals.css";
@@ -43,11 +42,9 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const { stocks } = await getMarketDataset();
-  const searchable = stocks.map(({ symbol }) => {
-    const { name, sector } = findStock(symbol)!;
-    return { symbol, name, sector };
-  });
+  // The list of stocks is fixed, so the header needs no prices to search or to offer the sectors.
+  const searchable = UNIVERSE.map(({ symbol, name, sector }) => ({ symbol, name, sector }));
+  const sectors = SECTORS.map(({ id, name }) => ({ id, name }));
   return (
     <html
       lang="en-IN"
@@ -67,6 +64,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         </a>
         <Header
           stocks={searchable}
+          sectors={sectors}
           account={
             accountsEnabled && (
               <Suspense fallback={<span aria-hidden className="size-10 shrink-0" />}>

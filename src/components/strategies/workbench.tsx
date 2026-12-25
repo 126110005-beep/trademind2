@@ -11,6 +11,7 @@ import { Builder } from "./builder";
 import { readDraft, writeDraft, type Draft } from "./draft";
 import { Results } from "./results";
 import { pill, SaveButtons, SavedRow, type SavedPromise } from "./saved-bar";
+import { ResultSummary } from "./summary";
 
 interface Tested {
   strategy: Strategy;
@@ -80,14 +81,17 @@ export function Workbench({ stocks, saved }: { stocks: StockSummary[]; saved?: S
     keep(next);
     void run(next.strategy);
   };
+  const show = () => {
+    const heading = document.getElementById("results");
+    // Where the results are below the form, they are out of sight.
+    if (!heading || !window.matchMedia("(width < 64rem)").matches) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    heading.scrollIntoView({ block: "start", behavior: still ? "auto" : "smooth" });
+    heading.focus({ preventScroll: true });
+  };
   const runAndShow = async () => {
     if (running && tested) return;
-    const done = await run(strategy);
-    const heading = document.getElementById("results");
-    // On narrow screens the results are below the form, out of sight.
-    if (!done || !heading || !window.matchMedia("(max-width: 79.99rem)").matches) return;
-    heading.scrollIntoView({ block: "start", behavior: "smooth" });
-    heading.focus({ preventScroll: true });
+    if (await run(strategy)) show();
   };
 
   const example = source?.kind === "example" ? EXAMPLES.find(({ id }) => id === source.id) : undefined;
@@ -120,7 +124,10 @@ export function Workbench({ stocks, saved }: { stocks: StockSummary[]; saved?: S
         </Suspense>
       )}
 
-      <div className="mt-8 grid gap-x-12 gap-y-12 border-t border-line pt-8 xl:grid-cols-[25rem_minmax(0,1fr)]">
+      {/* Narrow screens read top to bottom: the short result, the form, then everything the test found. */}
+      <ResultSummary result={tested?.result ?? null} running={running} stale={Boolean(stale)} failed={failed} onShow={show} />
+
+      <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-12 lg:grid-cols-[23rem_minmax(0,1fr)] xl:grid-cols-[25rem_minmax(0,1fr)]">
         <div className="min-w-0">
           <div className="mb-6 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
             <div className="min-w-0">
@@ -148,7 +155,11 @@ export function Workbench({ stocks, saved }: { stocks: StockSummary[]; saved?: S
           />
         </div>
 
-        <section aria-label="Test results" aria-busy={running} className="min-w-0 max-xl:border-t max-xl:border-line max-xl:pt-10">
+        <section
+          aria-label="Test results"
+          aria-busy={running}
+          className="min-w-0 max-lg:mt-0 max-lg:border-t max-lg:border-line max-lg:pt-10"
+        >
           <p role="status" className="sr-only">
             {running ? "Testing" : tested && !failed ? "The test is done." : ""}
           </p>

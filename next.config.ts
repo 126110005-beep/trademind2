@@ -8,6 +8,7 @@ const nextConfig: NextConfig = {
   outputFileTracingIncludes: {
     "/**": ["./.data/nse-history.json"],
     "/api/backtest": ["./.data/nse-archive.json"],
+    "/api/automation/run": ["./.data/nse-archive.json"],
   },
   // The sandboxed live preview is served from another origin during development.
   allowedDevOrigins: ["*.e2b.app"],

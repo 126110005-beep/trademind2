@@ -9,6 +9,7 @@ import type { getSavedStrategies, SavedStrategy } from "@/lib/strategy/saved";
 import { sameStrategy, strategySchema, type Strategy } from "@/lib/strategy/schema";
 import { Notice } from "../account/form-parts";
 import { NameForm } from "../account/name-form";
+import { AutomationControls } from "./automation-controls";
 import { Button, buttonClass } from "../ui/button";
 import { Dialog } from "../ui/dialog";
 import { useSaving } from "../use-saving";
@@ -107,6 +108,7 @@ export function SaveButtons({ saved, openId, strategy, suggestion, onKept }: Pro
           </>
         )}
       </div>
+      {current && <AutomationControls strategy={current} disabled={Boolean(changed)} />}
       {problem && !open && (
         <div className="mt-3">
           <Notice tone="problem">{problem}</Notice>

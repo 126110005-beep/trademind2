@@ -20,7 +20,7 @@ export default async function StrategiesPage() {
         costs included. No order is ever placed.
       </p>
       {/* Not awaited: reading the session streams in, and the builder does not wait for it. */}
-      <Workbench stocks={summarise(dataset)} saved={accountsEnabled ? getSavedStrategies() : undefined} />
+      <Workbench stocks={summarise(dataset)} saved={accountsEnabled ? getSavedStrategies(true) : undefined} />
     </>
   );
 }

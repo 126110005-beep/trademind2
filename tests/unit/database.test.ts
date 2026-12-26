@@ -33,6 +33,15 @@ async function as<T = Record<string, unknown>>(user: string | null, sql: string,
   });
 }
 
+/** The trusted server role, which is the only role allowed to price a simulated fill. */
+async function asService<T = Record<string, unknown>>(sql: string, values: unknown[] = []): Promise<T[]> {
+  return db.transaction(async (tx) => {
+    await tx.query("select set_config('request.jwt.claims', $1, true)", [JSON.stringify({ role: "service_role" })]);
+    await tx.exec("set local role service_role");
+    return (await tx.query<T>(sql, values)).rows;
+  });
+}
+
 const signUp = (id: string, email: string, meta: object = {}) =>
   db.query("insert into auth.users (id, email, raw_user_meta_data) values ($1, $2, $3)", [id, email, meta]);
 
@@ -76,7 +85,7 @@ describe("database", () => {
   });
 
   it("gives signed-out visitors no rights at all", async () => {
-    for (const table of ["profiles", "watchlists", "watchlist_stocks", "strategies"])
+    for (const table of ["profiles", "watchlists", "watchlist_stocks", "strategies", "paper_portfolios", "paper_orders", "alerts"])
       await expect(as(null, `select * from ${table}`)).rejects.toThrow("permission denied");
     await expect(as(null, "select delete_own_account()")).rejects.toThrow("permission denied");
     await expect(as(null, "insert into watchlists (name) values ('x')")).rejects.toThrow("permission denied");
@@ -154,6 +163,43 @@ describe("database", () => {
     await expect(save(RAVI, "One more")).rejects.toThrow("up to 50 strategies");
   });
 
+  it("keeps paper orders and alerts private and validates simulated orders", async () => {
+    const starting = await as<{ cash: number }>(ASHA, "select cash from paper_portfolios where user_id = $1", [ASHA]);
+    expect(Number(starting[0].cash)).toBe(100_000);
+
+    const bought = await asService<{ place_paper_order: string }>("select place_paper_order($1, 'TCS', 'buy', 10, 100, 11.5, '2026-12-23')", [ASHA]);
+    const orderId = bought[0].place_paper_order;
+    expect(orderId).toBeTruthy();
+    expect(await as(RAVI, "select * from paper_orders")).toEqual([]);
+    expect(await as(RAVI, "select * from paper_portfolios where user_id = $1", [ASHA])).toEqual([]);
+    const cash = await as<{ cash: number }>(ASHA, "select cash from paper_portfolios where user_id = $1", [ASHA]);
+    expect(Number(cash[0].cash)).toBeCloseTo(98_988.5, 2);
+
+    await expect(asService("select place_paper_order($1, 'TCS', 'sell', 11, 100, 0, '2026-12-23')", [ASHA])).rejects.toThrow("do not hold");
+    await expect(asService("select place_paper_order($1, 'TCS', 'buy', 100000, 100, 0, '2026-12-23')", [ASHA])).rejects.toThrow("Not enough simulated cash");
+    await expect(asService("select place_paper_order($1, 'TCS', 'buy', 1, null, 0, '2026-12-23')", [ASHA])).rejects.toThrow("not valid");
+    await expect(as(ASHA, "select place_paper_order($1, 'TCS', 'buy', 1, 0.01, 0, '2020-01-01')", [ASHA])).rejects.toThrow("permission denied");
+    await expect(
+      as(ASHA, "insert into paper_orders (user_id, symbol, side, quantity, price, fees, gross, session) values ($1, 'TCS', 'buy', 1, 100, 0, 100, '2026-12-23')", [ASHA]),
+    ).rejects.toThrow("permission denied");
+
+    const [{ id: alertId }] = await as<{ id: string }>(ASHA, "insert into alerts (symbol, direction, target_price) values ('TCS', 'above', 110) returning id");
+    expect(await as(RAVI, "select * from alerts")).toEqual([]);
+    expect(await as(RAVI, "update alerts set enabled = false where id = $1 returning id", [alertId])).toEqual([]);
+    await as(ASHA, "update alerts set enabled = false, triggered_at = now(), triggered_price = 111, triggered_session = '2026-12-23' where id = $1", [alertId]);
+    const triggered = await as<{ enabled: boolean; triggered_price: number }>(ASHA, "select enabled, triggered_price from alerts where id = $1", [alertId]);
+    expect(triggered[0].enabled).toBe(false);
+    expect(Number(triggered[0].triggered_price)).toBe(111);
+    await expect(as(ASHA, "insert into alerts (symbol, direction, target_price) values ('tcs', 'above', 110)")).rejects.toThrow("check constraint");
+
+    // A second account has its own portfolio and can be deleted with its ledger.
+    await asService("select place_paper_order($1, 'SBIN', 'buy', 1, 100, 0, '2026-12-23')", [RAVI]);
+    await as(ASHA, "select reset_paper_portfolio()");
+    expect(await as(ASHA, "select * from paper_orders")).toEqual([]);
+    expect(Number((await as<{ cash: number }>(ASHA, "select cash from paper_portfolios"))[0].cash)).toBe(100_000);
+    await as(ASHA, "delete from alerts where id = $1", [alertId]);
+  });
+
   it("deletes only the caller's account, with everything in it", async () => {
     await as(RAVI, "select delete_own_account()");
     const { rows } = await db.query("select email from auth.users where id = any($1)", [[ASHA, RAVI]]);
@@ -161,6 +207,9 @@ describe("database", () => {
     expect((await db.query("select 1 from watchlists where user_id = $1", [RAVI])).rows).toEqual([]);
     expect((await db.query("select 1 from watchlist_stocks where user_id = $1", [RAVI])).rows).toEqual([]);
     expect((await db.query("select 1 from strategies where user_id = $1", [RAVI])).rows).toEqual([]);
+    expect((await db.query("select 1 from paper_portfolios where user_id = $1", [RAVI])).rows).toEqual([]);
+    expect((await db.query("select 1 from paper_orders where user_id = $1", [RAVI])).rows).toEqual([]);
+    expect((await db.query("select 1 from alerts where user_id = $1", [RAVI])).rows).toEqual([]);
     expect(await as(ASHA, "select name from watchlists")).toEqual([{ name: "My watchlist" }]);
     expect(await as(ASHA, "select name from strategies")).toEqual([{ name: "Breakout" }]);
   });

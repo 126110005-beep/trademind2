@@ -152,6 +152,44 @@ export function runBacktest(history: TestHistory, strategy: Strategy): BacktestR
   };
 }
 
+export interface ScanMatch {
+  symbol: string;
+  /** The latest close used for this signal. */
+  price: number;
+  date: string;
+  /** Move from the previous traded close, in percent. */
+  change: number;
+}
+
+/**
+ * Finds stocks whose buy rules are true at the latest session. This deliberately uses the
+ * same prepared indicators and rule evaluation as a backtest, so a scan cannot look ahead.
+ */
+export function scan(history: TestHistory, strategy: Strategy): ScanMatch[] {
+  const last = history.dates.length - 1;
+  if (last < 0) return [];
+  const wanted = stocksOf(strategy);
+  return history.stocks
+    .filter(({ symbol }) => wanted.includes(symbol))
+    .flatMap((raw) => {
+      const stock = prepare(raw, strategy, history.dates.length);
+      const bar = stock.at[last];
+      // A stock that did not trade on the last session is not a current match.
+      if (bar < 0 || stock.day[bar] !== last || stock.buy[last] !== 1) return [];
+      const previous = bar > 0 ? stock.close[bar - 1] : undefined;
+      const price = stock.close[bar];
+      return [
+        {
+          symbol: stock.symbol,
+          price,
+          date: history.dates[last],
+          change: previous && previous > 0 ? (price / previous - 1) * 100 : 0,
+        },
+      ];
+    })
+    .sort((a, b) => b.change - a.change || a.symbol.localeCompare(b.symbol));
+}
+
 interface Prepared extends TestStock {
   /** Bar on each session, or -1 when the stock did not trade. */
   at: Int32Array;

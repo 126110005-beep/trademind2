@@ -24,6 +24,8 @@ enable_signup = true
 minimum_password_length = 8
 # The Supabase CLI's published default for local projects, not a secret.
 publishable_key = "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH"
+# Local stand-in only. The hosted project uses its own server-side secret key.
+secret_key = "sb_secret_local_only_not_for_hosted_use"
 
 [auth.email]
 # Emails are printed in the terminal instead of being sent.

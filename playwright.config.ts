@@ -5,12 +5,14 @@ const MOCK_PORT = 4010;
 const SUPABASE_PORT = 54322;
 /** Published default for local Supabase projects, also in supabase/config.toml. */
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH";
+const SUPABASE_SECRET_KEY = "sb_secret_local_only_not_for_hosted_use";
 const env = {
   MARKET_DATA_PROVIDER: "nse",
   NSE_MCP_BASE_URL: `http://127.0.0.1:${MOCK_PORT}`,
   NSE_REQUEST_INTERVAL_MS: "0",
   SUPABASE_URL: `http://127.0.0.1:${SUPABASE_PORT}`,
   SUPABASE_PUBLISHABLE_KEY,
+  SUPABASE_SECRET_KEY,
 };
 // Set PLAYWRIGHT_CHROMIUM to use a browser that Playwright did not install itself.
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM || undefined;
@@ -44,7 +46,7 @@ export default defineConfig({
     },
     {
       command: "npx tsx tests/support/supabase.ts",
-      env: { SUPABASE_PORT: String(SUPABASE_PORT), SUPABASE_PUBLISHABLE_KEY },
+      env: { SUPABASE_PORT: String(SUPABASE_PORT), SUPABASE_PUBLISHABLE_KEY, SUPABASE_SECRET_KEY },
       port: SUPABASE_PORT,
       reuseExistingServer: true,
       timeout: 120_000,

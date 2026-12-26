@@ -32,7 +32,7 @@ export function Header({ stocks, sectors, account }: { stocks: SearchStock[]; se
       setMenuOpen(false);
       menuButton.current?.focus();
     };
-    const wide = window.matchMedia("(min-width: 1024px)");
+    const wide = window.matchMedia("(min-width: 1280px)");
     const onWide = () => wide.matches && setMenuOpen(false);
     window.addEventListener("keydown", onKey);
     wide.addEventListener("change", onWide);
@@ -50,7 +50,7 @@ export function Header({ stocks, sectors, account }: { stocks: SearchStock[]; se
         <Link href="/" className="mr-6 text-[1.0625rem] font-[680] tracking-tight">
           {SITE_NAME}
         </Link>
-        <nav aria-label="Main" className="flex gap-1 max-lg:hidden">
+        <nav aria-label="Main" className="flex gap-1 max-xl:hidden">
           {items.map(({ href, label }) => (
             <Link
               key={href}
@@ -72,7 +72,7 @@ export function Header({ stocks, sectors, account }: { stocks: SearchStock[]; se
             aria-expanded={menuOpen}
             aria-controls="mobile-menu"
             onClick={() => setMenuOpen((open) => !open)}
-            className="lg:hidden"
+            className="xl:hidden"
           >
             {menuOpen ? <X aria-hidden /> : <Menu aria-hidden />}
           </IconButton>
@@ -89,7 +89,7 @@ export function Header({ stocks, sectors, account }: { stocks: SearchStock[]; se
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.18 }}
-                className="absolute inset-x-0 top-full max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-b border-line bg-bg shadow-(--shadow) lg:hidden"
+                className="absolute inset-x-0 top-full max-h-[calc(100dvh-3.5rem)] overflow-y-auto border-b border-line bg-bg shadow-(--shadow) xl:hidden"
               >
                 <nav aria-label="Main" className="grid p-3">
                   {items.map(({ href, label, icon: Icon }) => (

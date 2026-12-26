@@ -8,6 +8,8 @@ A research, strategy and paper-trading platform for the Indian stock market, bui
 
 **Phase 3 is done:** no-code strategy builder and backtesting with trading costs.
 
+**Phase 4 is done:** simulated paper portfolios, a strategy scanner and in-app price alerts.
+
 ## Run it
 
 You need [Node.js 22 or newer](https://nodejs.org) and [Git](https://git-scm.com). No accounts or keys are needed.
@@ -31,7 +33,7 @@ If NSE's server cannot be reached and nothing was saved before, the site starts 
 
 Accounts are off until two settings name a Supabase project. To try them without one:
 
-1. Copy `.env.example` to `.env.local` and remove the `#` before `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY`.
+1. Copy `.env.example` to `.env.local` and remove the `#` before `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and `SUPABASE_SECRET_KEY`.
 2. Run `npm run db` in one terminal and `npm run dev` in another.
 3. Create an account on the site. The email appears in the first terminal; open the link in it.
 
@@ -48,7 +50,8 @@ Every setting is optional. Copy `.env.example` to `.env.local` to change one.
 | `NSE_MCP_BASE_URL` | NSE's server | Only for tests against a local stand-in |
 | `NEXT_PUBLIC_SITE_NAME` | `TradeMind` | Name in the header, footer and page titles |
 | `SUPABASE_URL` | none | Address of the Supabase project that holds accounts, watchlists and saved strategies |
-| `SUPABASE_PUBLISHABLE_KEY` | none | That project's publishable key. The secret key is never needed |
+| `SUPABASE_PUBLISHABLE_KEY` | none | That project's publishable key, used for account sessions |
+| `SUPABASE_SECRET_KEY` | none | Server-only key used to record simulated orders; never expose it to the browser |
 
 ## Commands
 
@@ -80,6 +83,14 @@ NSE refuses callers that send requests in bursts. So the year of history is down
 The long history for strategy tests is a second file, downloaded on the first build at the same slow pace. Later builds take it from their cache and add the new days.
 
 To add another source, implement `MarketDataProvider` from `src/lib/market/types.ts` and register it in `src/lib/market/providers/index.ts`.
+
+## Paper trading, scanner and alerts
+
+Paper trading and alerts need an account. A new account starts with **₹1,00,000 in simulated cash**. Orders are filled at the latest delayed closing price, with estimated transaction charges, and are recorded in an append-only ledger. The database checks available cash and holdings before every order; positions and profit/loss are calculated from that ledger. Resetting a portfolio removes its simulated orders and restores the starting cash. **No brokerage account is connected and no real order is ever sent.**
+
+The public scanner applies a strategy's buy rules to the latest available close. It offers the built-in examples and, when signed in, your saved strategies. You can scan the strategy's universe, all tracked stocks, or one sector. A stock without a price on the latest session is not a current match.
+
+Alerts are **in-app only**: choose a stock, an above/below target and a price. They are checked against delayed daily closes when the alerts page opens and when you choose **Check now**. A triggered alert records the closing price and session and stays triggered until you turn it on again. They are not emails, push notifications or real-time trading alerts.
 
 ## Strategy tests
 
@@ -118,7 +129,7 @@ The Hobby plan is for non-commercial use, which is also what NSE's terms allow.
 1. Create a free project at [Supabase](https://supabase.com/dashboard).
 2. In its SQL editor, run each file in `supabase/migrations/`, oldest first.
 3. Under Authentication, URL Configuration, set the site URL to your site's address and add `https://<your address>/auth/confirm**` to the redirect URLs.
-4. In Vercel, add `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` to the project's environment variables, then deploy again.
+4. In Vercel, add `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and the project's server-only `SUPABASE_SECRET_KEY` to the project's environment variables, then deploy again. Paper orders cannot be recorded without the secret key.
 5. Connect an email service, as below. Supabase's built-in sender only writes to members of your own Supabase organization, two emails an hour, so nobody else can confirm an address or reset a password without this.
 
 ### Email
@@ -141,8 +152,8 @@ Supabase allows 30 emails an hour once a service is connected. Change that under
 
 - Passwords go to Supabase, which stores only a hash. The session is kept in a cookie that scripts on the page cannot read.
 - The database itself decides who may read a row: each table has row level security, and signed-out visitors have no rights at all.
-- Deleting an account on the site deletes its profile, watchlists and saved strategies with it, at once.
-- Limits per person: 20 watchlists with 200 stocks on each, and 50 saved strategies.
+- Deleting an account on the site deletes its profile, watchlists, saved strategies, paper portfolio and alerts with it, at once.
+- Limits per person: 20 watchlists with 200 stocks on each, 50 saved strategies, 5,000 simulated orders and 100 alerts.
 - A strategy that is not saved stays in the browser it was made in. Testing one sends its rules to the site, which does not keep them.
 
 ## Where things are
@@ -154,7 +165,9 @@ src/components/terrain  3D terrain and its flat heat map
 src/components/bubbles  3D sector bubbles and their flat version
 src/components/shell    Header and menu, search, themes
 src/lib/market          Prices: providers, adjustments, caching, the maths behind each picture
-src/lib/strategy        Strategies: what rules can say, the test engine, costs, saving
+src/lib/strategy        Strategies: what rules can say, the test engine, costs, saving, scanning
+src/lib/paper           Simulated portfolios: order ledger, positions and cash checks
+src/lib/alerts          In-app price alerts and their delayed-close checks
 src/lib/account         Signing up, signing in, passwords
 src/lib/watchlists      Reading and changing watchlists
 supabase/migrations     The database: tables, rights and limits
@@ -167,6 +180,7 @@ tests                   Unit tests, browser tests, stand-in NSE server and Supab
 - Exchange holidays are not known in advance. On those days the site keeps checking for new prices and shows the last close.
 - NSE's server returns one price per company and day, and on some days it is a bond or warrant of that company instead of the share. Such days count as days without trading. NTPC (before 16 April 2024) and Britannia (before 6 May 2024) have so few share prices that strategy tests only use them from then on. NSE's other tools give the same bond prices, so these days cannot be filled from there.
 - Returns and strategy tests do not include dividends.
+- Paper fills and scanner signals use delayed daily closes, not real-time prices. Alerts are checked in the app, not delivered by email or push.
 - BSE prices are not included, because no free source with suitable terms was found.
 
 ## Licences

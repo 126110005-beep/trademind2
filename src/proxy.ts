@@ -52,6 +52,8 @@ export const config = {
   matcher: [
     "/account/:path*",
     "/watchlists/:path*",
+    "/paper/:path*",
+    "/alerts/:path*",
     {
       source: "/((?!_next/|api/|.*\\.(?:ico|png|svg|jpg|webp|txt|xml|woff2)$).*)",
       has: [{ type: "cookie", key: "trademind-auth" }],

@@ -151,8 +151,11 @@ test("the menu is there once, at the top, on every page", async ({ page }) => {
     await expect(page.getByRole("complementary")).toHaveCount(0);
     // The content is centred on the page, with the same room on both sides.
     const margins = await page.evaluate(() => {
-      const content = document.getElementById("content")!.firstElementChild!.getBoundingClientRect();
-      return [content.left, innerWidth - content.right].map((value) => Math.round(value));
+      const content = document.getElementById("content")!;
+      // Suspense can leave a zero-width template before the streamed section.
+      const element = [...content.children].find((child) => child.tagName !== "TEMPLATE")!;
+      const box = element.getBoundingClientRect();
+      return [box.left, innerWidth - box.right].map((value) => Math.round(value));
     });
     expect(Math.abs(margins[0] - margins[1]), path).toBeLessThanOrEqual(1);
   }

@@ -86,7 +86,7 @@ To add another source, implement `MarketDataProvider` from `src/lib/market/types
 
 ## Paper trading, scanner and alerts
 
-Paper trading and alerts need an account. A new account starts with **₹1,00,000 in simulated cash**. Orders are filled at the latest delayed closing price, with estimated transaction charges, and are recorded in an append-only ledger. The database checks available cash and holdings before every order; positions and profit/loss are calculated from that ledger. Resetting a portfolio removes its simulated orders and restores the starting cash. **No brokerage account is connected and no real order is ever sent.**
+Paper trading and alerts need an account. A new account starts with **₹1,00,000 in simulated cash**. Market orders are filled at the latest delayed closing price, with estimated transaction charges, and are recorded in an append-only ledger. Limit requests stay pending until a later session with traded volume has a closing price that satisfies the limit; they are checked when the paper page opens or **Check limits** is chosen, with no real-time scheduler. Requests are processed in session order, and request IDs make retries and concurrent checks idempotent, so a fill is never recorded twice. The default risk limits are **₹25,000 per stock** and **₹5,000 of daily portfolio loss**; a daily-loss breach blocks new buys, not sells. Closed positions and session-by-session portfolio history are derived from the ledger and delayed closes. The database checks cash, holdings and risk before every fill; positions and profit/loss are calculated from that ledger. Resetting a portfolio removes its simulated orders and restores the starting cash. **No brokerage account is connected and no real order is ever sent.**
 
 The public scanner applies a strategy's buy rules to the latest available close. It offers the built-in examples and, when signed in, your saved strategies. You can scan the strategy's universe, all tracked stocks, or one sector. A stock without a price on the latest session is not a current match.
 
@@ -153,7 +153,7 @@ Supabase allows 30 emails an hour once a service is connected. Change that under
 - Passwords go to Supabase, which stores only a hash. The session is kept in a cookie that scripts on the page cannot read.
 - The database itself decides who may read a row: each table has row level security, and signed-out visitors have no rights at all.
 - Deleting an account on the site deletes its profile, watchlists, saved strategies, paper portfolio and alerts with it, at once.
-- Limits per person: 20 watchlists with 200 stocks on each, 50 saved strategies, 5,000 simulated orders and 100 alerts.
+- Limits per person: 20 watchlists with 200 stocks on each, 50 saved strategies, 5,000 simulated orders, 500 limit requests and 100 alerts.
 - A strategy that is not saved stays in the browser it was made in. Testing one sends its rules to the site, which does not keep them.
 
 ## Where things are

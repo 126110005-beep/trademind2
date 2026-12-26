@@ -147,7 +147,7 @@ test("the menu is there once, at the top, on every page", async ({ page }) => {
     await page.goto(path);
     // The page is streamed in, so it is waited for before anything is measured.
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
-    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveCount(7);
+    await expect(page.getByRole("navigation", { name: "Main" }).getByRole("link")).toHaveCount(10);
     await expect(page.getByRole("complementary")).toHaveCount(0);
     // The content is centred on the page, with the same room on both sides.
     const margins = await page.evaluate(() => {

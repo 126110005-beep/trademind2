@@ -1,5 +1,5 @@
 /** Pages that make no sense without an account. */
-const PRIVATE = ["/account", "/watchlists"];
+const PRIVATE = ["/account", "/watchlists", "/paper", "/alerts"];
 /** Pages that make no sense with one. */
 const GUEST = ["/sign-in", "/sign-up"];
 

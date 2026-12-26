@@ -1,5 +1,6 @@
 import "server-only";
 import { createServerClient } from "@supabase/ssr";
+import { createClient } from "@supabase/supabase-js";
 import { io } from "next/cache";
 import { cookies } from "next/headers";
 import { supabaseSettings } from "./config";
@@ -23,5 +24,18 @@ export async function createSupabase() {
         }
       },
     },
+  });
+}
+
+/**
+ * A server-only client for the paper-order RPC. The publishable key remains the browser's key;
+ * the secret key is never returned to a page or used by a client component.
+ */
+export async function createSupabaseService() {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_SECRET_KEY;
+  if (!url || !key) throw new Error("Set SUPABASE_URL and SUPABASE_SECRET_KEY to record simulated orders.");
+  return createClient<Database>(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false },
   });
 }

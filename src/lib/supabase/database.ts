@@ -1,3 +1,4 @@
+import type { OrderSide } from "../paper/types";
 import type { Strategy } from "../strategy/schema";
 
 /** Matches supabase/migrations. Change both together. */
@@ -37,9 +38,76 @@ export type Database = {
         Update: { name?: string; rules?: Strategy };
         Relationships: [];
       };
+      paper_portfolios: {
+        Row: {
+          user_id: string;
+          initial_cash: number;
+          cash: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      paper_orders: {
+        Row: {
+          id: string;
+          sequence: number;
+          user_id: string;
+          symbol: string;
+          side: OrderSide;
+          quantity: number;
+          price: number;
+          fees: number;
+          gross: number;
+          session: string;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      alerts: {
+        Row: {
+          id: string;
+          user_id: string;
+          symbol: string;
+          direction: "above" | "below";
+          target_price: number;
+          enabled: boolean;
+          triggered_at: string | null;
+          triggered_price: number | null;
+          triggered_session: string | null;
+          created_at: string;
+        };
+        Insert: { symbol: string; direction: "above" | "below"; target_price: number };
+        Update: {
+          enabled?: boolean;
+          triggered_at?: string | null;
+          triggered_price?: number | null;
+          triggered_session?: string | null;
+        };
+        Relationships: [];
+      };
     };
     Views: Record<never, never>;
-    Functions: { delete_own_account: { Args: Record<never, never>; Returns: undefined } };
+    Functions: {
+      delete_own_account: { Args: Record<never, never>; Returns: undefined };
+      place_paper_order: {
+        Args: {
+          p_user_id: string;
+          p_symbol: string;
+          p_side: OrderSide;
+          p_quantity: number;
+          p_price: number;
+          p_fees: number;
+          p_session: string;
+        };
+        Returns: string;
+      };
+      reset_paper_portfolio: { Args: Record<never, never>; Returns: undefined };
+    };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;
   };

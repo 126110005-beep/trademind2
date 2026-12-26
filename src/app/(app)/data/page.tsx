@@ -107,6 +107,22 @@ export default async function DataPage() {
         </Row>
       </dl>
 
+      <h2 className="mt-12 text-xl">Paper trading, scanning and alerts</h2>
+      <dl className="mt-4 divide-y divide-line border-y border-line">
+        <Row term="Paper orders">
+          Simulated only. A buy or sell is filled at the latest delayed closing price with estimated transaction charges.
+          The database checks simulated cash and holdings; no brokerage account or real order is involved.
+        </Row>
+        <Row term="Scanner">
+          The selected strategy&apos;s buy rules are evaluated at the latest available close. Stocks without a bar for that
+          session are left out, and scanning never saves or places an order.
+        </Row>
+        <Row term="Alerts">
+          In-app alerts are checked against delayed daily closes when the alerts page opens and when you choose Check now.
+          They are not emails, push notifications or real-time trading alerts.
+        </Row>
+      </dl>
+
       <h2 className="mt-12 text-xl">What is not covered</h2>
       <ul className="mt-4 list-disc space-y-2 pl-5 text-ink-2">
         <li>

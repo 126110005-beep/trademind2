@@ -68,7 +68,7 @@ async function Account() {
               Delete this account
             </h2>
             <p className="mt-1.5 text-ink-2">
-              Removes your profile and every watchlist straight away. Nobody can bring them back.
+              Removes your profile, watchlists, saved strategies, paper portfolio and alerts straight away. Nobody can bring them back.
             </p>
           </div>
           <DeleteForm email={viewer.email} />

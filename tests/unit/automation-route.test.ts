@@ -9,11 +9,12 @@ import { GET, POST } from "@/app/api/automation/run/route";
 const oldSecret = process.env.AUTOMATION_SCHEDULER_SECRET;
 const oldCronSecret = process.env.CRON_SECRET;
 
-function request(secret?: string, header = "authorization") {
+function request(secret?: string, header = "authorization", method: "GET" | "POST" = "POST") {
   return new NextRequest("https://example.test/api/automation/run", {
-    method: "POST",
+    method,
     headers: secret ? { [header]: header === "authorization" ? `Bearer ${secret}` : secret } : undefined,
-    body: JSON.stringify({ userId: "caller-must-not-choose-this-user" }),
+    // Vercel Cron's GET has no body. POST retains the local compatibility form.
+    ...(method === "POST" ? { body: JSON.stringify({ userId: "caller-must-not-choose-this-user" }) } : {}),
   });
 }
 
@@ -35,24 +36,28 @@ describe("automation scheduler route", () => {
   it("refuses missing and incorrect secrets before running", async () => {
     expect((await POST(request())).status).toBe(401);
     expect((await POST(request("wrong"))).status).toBe(401);
+    expect((await GET(request(undefined, "authorization", "GET"))).status).toBe(401);
     expect(runMock).not.toHaveBeenCalled();
   });
 
-  it("runs with the scheduler secret and does not accept a caller user id", async () => {
-    const response = await POST(request("a-long-test-scheduler-secret"));
+  it("accepts the exact Vercel Cron GET request with its Bearer secret and no body", async () => {
+    const schedulerRequest = request("a-long-test-scheduler-secret", "authorization", "GET");
+    expect(schedulerRequest.method).toBe("GET");
+    expect(schedulerRequest.body).toBeNull();
+    expect(schedulerRequest.headers.get("authorization")).toBe("Bearer a-long-test-scheduler-secret");
+    const response = await GET(schedulerRequest);
     expect(response.status).toBe(200);
     expect(runMock).toHaveBeenCalledWith();
     expect(await response.json()).toMatchObject({ filled: 0, failed: 0 });
   });
 
-  it("supports the local header form and rejects GET", async () => {
+  it("supports the local header form and POST compatibility", async () => {
     expect((await POST(request("a-long-test-scheduler-secret", "x-cron-secret"))).status).toBe(200);
-    expect((await GET()).status).toBe(405);
   });
 
   it("reports missing server configuration without calling the runner", async () => {
     delete process.env.AUTOMATION_SCHEDULER_SECRET;
-    expect((await POST(request("a-long-test-scheduler-secret"))).status).toBe(503);
+    expect((await GET(request("a-long-test-scheduler-secret", "authorization", "GET"))).status).toBe(503);
     expect(runMock).not.toHaveBeenCalled();
   });
 });

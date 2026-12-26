@@ -9,8 +9,7 @@ function suppliedSecret(request: NextRequest): string | null {
   return request.headers.get("x-cron-secret");
 }
 
-/** A page-independent entry point. Only the scheduler secret authorizes this route. */
-export async function POST(request: NextRequest) {
+async function runScheduler(request: NextRequest) {
   const expected = process.env.AUTOMATION_SCHEDULER_SECRET || process.env.CRON_SECRET;
   if (!expected) return Response.json({ problem: "The scheduler secret is not configured." }, { status: 503 });
   if (!schedulerSecretMatches(suppliedSecret(request), expected)) {
@@ -28,6 +27,12 @@ export async function POST(request: NextRequest) {
   }
 }
 
-export function GET() {
-  return Response.json({ problem: "Method not allowed." }, { status: 405, headers: { Allow: "POST" } });
+/** Vercel Cron sends an authenticated GET request with no body. */
+export async function GET(request: NextRequest) {
+  return runScheduler(request);
+}
+
+/** Keep the local POST form compatible; it uses the same owner-independent runner and secret check. */
+export async function POST(request: NextRequest) {
+  return runScheduler(request);
 }

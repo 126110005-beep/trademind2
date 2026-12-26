@@ -16,7 +16,7 @@ Batch 2 is implemented locally but is not deployed or activated by this change.
 
 The migration `supabase/migrations/20261227010000_paper_automation.sql` has only been exercised in local PGlite tests. It has **not** been applied to hosted Supabase.
 
-After approval, apply that migration and set `CRON_SECRET` as a server-only environment variable. Vercel cron sends that secret as `Authorization: Bearer <secret>`. The route is `POST /api/automation/run`; it does not accept a user id.
+After approval, apply that migration and set `CRON_SECRET` as a server-only environment variable. Vercel cron sends an authenticated **GET** request to `/api/automation/run` with `Authorization: Bearer <secret>` and no body. POST remains available as a local compatibility alias; neither form accepts a caller-supplied user id.
 
 The intended schedule is `0 14 * * 1-5` (14:00 UTC, 19:30 IST on weekdays), after the market history's 19:00 IST end-of-day readiness point. Vercel's weekday cron does not know market holidays: on a weekday without a current market close, the runner explicitly refuses a previous-day snapshot. A scheduler entry has deliberately **not** been added to `vercel.json` in this change. If approved later, the entry is:
 

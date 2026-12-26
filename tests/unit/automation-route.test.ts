@@ -19,8 +19,8 @@ function request(secret?: string, header = "authorization", method: "GET" | "POS
 }
 
 beforeEach(() => {
-  process.env.AUTOMATION_SCHEDULER_SECRET = "a-long-test-scheduler-secret";
-  delete process.env.CRON_SECRET;
+  delete process.env.AUTOMATION_SCHEDULER_SECRET;
+  process.env.CRON_SECRET = "a-long-test-scheduler-secret";
   runMock.mockReset();
   runMock.mockResolvedValue({ runs: [], filled: 0, skipped: 0, failed: 0, ignored: 0, freeTierNote: "note" });
 });
@@ -52,10 +52,13 @@ describe("automation scheduler route", () => {
   });
 
   it("supports the local header form and POST compatibility", async () => {
+    delete process.env.CRON_SECRET;
+    process.env.AUTOMATION_SCHEDULER_SECRET = "a-long-test-scheduler-secret";
     expect((await POST(request("a-long-test-scheduler-secret", "x-cron-secret"))).status).toBe(200);
   });
 
   it("reports missing server configuration without calling the runner", async () => {
+    delete process.env.CRON_SECRET;
     delete process.env.AUTOMATION_SCHEDULER_SECRET;
     expect((await GET(request("a-long-test-scheduler-secret", "authorization", "GET"))).status).toBe(503);
     expect(runMock).not.toHaveBeenCalled();

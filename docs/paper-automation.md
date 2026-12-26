@@ -1,6 +1,6 @@
 # Paper strategy automation
 
-Batch 2 is implemented locally but is not deployed or activated by this change.
+Batch 2 is implemented in PR #10. Its database migration is applied to hosted Supabase; the application code and scheduler are not promoted to production by this change. Automation remains disabled until an owner enables it on a saved strategy.
 
 ## What the runner does
 
@@ -12,11 +12,13 @@ Batch 2 is implemented locally but is not deployed or activated by this change.
 - The existing paper cash, holdings, maximum-position, and daily-loss checks run immediately before every automated fill.
 - Activation intervals prevent fills from before enablement or during paused/stopped periods. Changing saved rules stops automation until it is explicitly enabled again.
 
-## Activation requiring approval
+## Hosted migration and scheduler setup
 
-The migration `supabase/migrations/20261227010000_paper_automation.sql` has only been exercised in local PGlite tests. It has **not** been applied to hosted Supabase.
+The migration `supabase/migrations/20261226104402_paper_automation.sql` was applied to hosted Supabase as recorded version `20261226104402`, name `paper_automation`. The local filename and hosted version match, and the local and hosted SQL have the same length and MD5. Batch 1 (`20261226084713_paper_batch1`) was not rerun.
 
-After approval, apply that migration and set `CRON_SECRET` as a server-only environment variable. Vercel cron sends an authenticated **GET** request to `/api/automation/run` with `Authorization: Bearer <secret>` and no body. POST remains available as a local compatibility alias; neither form accepts a caller-supplied user id.
+Set `CRON_SECRET` as a server-only Vercel environment variable before activating a cron entry. Vercel cron sends an authenticated **GET** request to `/api/automation/run` with `Authorization: Bearer <secret>` and no body. POST remains available as a local compatibility alias; neither form accepts a caller-supplied user id. `AUTOMATION_SCHEDULER_SECRET` is an alternative for a custom local sender, but Vercel cron uses `CRON_SECRET` for its automatic Bearer header.
+
+The existing Vercel Supabase variables are `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SECRET_KEY`. Obtain them from the hosted Supabase project's API settings; the secret key must remain server-only. `CRON_SECRET` is a newly generated random secret, not a Supabase value. No secret values are stored in this document.
 
 The intended schedule is `0 14 * * 1-5` (14:00 UTC, 19:30 IST on weekdays), after the market history's 19:00 IST end-of-day readiness point. Vercel's weekday cron does not know market holidays: on a weekday without a current market close, the runner explicitly refuses a previous-day snapshot. A scheduler entry has deliberately **not** been added to `vercel.json` in this change. If approved later, the entry is:
 

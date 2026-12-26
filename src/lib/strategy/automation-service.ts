@@ -419,7 +419,7 @@ async function executeClaimed(
     else filled += 1;
   }
 
-  if (filled > 0) await syncPaperHistory(row.userId, history.recent);
+  if (filled > 0 || duplicate > 0) await syncPaperHistory(row.userId, history.recent);
   const cursor = plan.through ?? state.cursor_session;
   await finish(runId, row.userId, "succeeded", cursor);
   await record(runId, row.userId, row.strategyId, "run", "succeeded", {

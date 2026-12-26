@@ -71,7 +71,7 @@ interface PositionState {
   quantity: number;
   bought: string;
   boughtDay: number;
-  /** Average automated purchase price, including no manual lots. */
+  /** Average price of this strategy's automated lots; manual lots are tracked separately. */
   boughtPrice: number;
   peak: number;
 }
@@ -148,32 +148,41 @@ function grossOf(order: Pick<PaperOrder, "quantity" | "price">): number {
 function applyOrder(
   order: PaperOrder,
   positions: Map<string, PositionState>,
+  holdings: Map<string, number>,
   dates: string[],
   lastSide: Map<string, OrderSide>,
+  automated = true,
 ): void {
-  const current = positions.get(order.symbol);
-  if (order.side === "buy") {
-    const next: PositionState = current && current.quantity > 0
-      ? current
-      : {
-          symbol: order.symbol,
-          quantity: 0,
-          bought: order.session,
-          boughtDay: dates.indexOf(order.session),
-          boughtPrice: order.price,
-          peak: order.price,
-        };
-    const oldQuantity = next.quantity;
-    const oldCost = oldQuantity * next.boughtPrice;
-    next.quantity += order.quantity;
-    next.boughtPrice = (oldCost + grossOf(order)) / next.quantity;
-    next.peak = Math.max(next.peak, order.price);
-    positions.set(order.symbol, next);
-  } else if (current && current.quantity > 0) {
-    current.quantity -= order.quantity;
-    if (current.quantity <= 0) positions.delete(order.symbol);
+  // The strategy's position is deliberately separate from manual lots. The holdings map still
+  // includes every batch-1 order so cash and the database's oversell checks see the whole ledger.
+  if (automated) {
+    const current = positions.get(order.symbol);
+    if (order.side === "buy") {
+      const next: PositionState = current && current.quantity > 0
+        ? current
+        : {
+            symbol: order.symbol,
+            quantity: 0,
+            bought: order.session,
+            boughtDay: dates.indexOf(order.session),
+            boughtPrice: order.price,
+            peak: order.price,
+          };
+      const oldQuantity = next.quantity;
+      const oldCost = oldQuantity * next.boughtPrice;
+      next.quantity += order.quantity;
+      next.boughtPrice = (oldCost + grossOf(order)) / next.quantity;
+      next.peak = Math.max(next.peak, order.price);
+      positions.set(order.symbol, next);
+    } else if (current && current.quantity > 0) {
+      current.quantity -= order.quantity;
+      if (current.quantity <= 0) positions.delete(order.symbol);
+    }
+    lastSide.set(order.symbol, order.side);
   }
-  lastSide.set(order.symbol, order.side);
+  const quantity = (holdings.get(order.symbol) ?? 0) + (order.side === "buy" ? order.quantity : -order.quantity);
+  if (quantity === 0) holdings.delete(order.symbol);
+  else holdings.set(order.symbol, quantity);
 }
 
 function cashAfter(orders: PaperOrder[], initialCash: number): number {
@@ -229,7 +238,7 @@ function exitReason(
 /**
  * Build a deterministic, date-ordered plan without writing anything.
  *
- * At fill session f, the signal is the close of f-1. Existing automated orders are replayed first so
+ * At fill session f, the signal is the close of f-1. Existing orders are replayed in ledger order so
  * a crash after a fill but before its cursor update cannot duplicate it. A signal is eligible only
  * when the same enabled interval covers both its close and the next opening. There are no same-close
  * fills and no intraday stop/target assumptions: exits are also close-based and fill at the next open.
@@ -261,14 +270,14 @@ export function planAutomation(input: AutomationPlanInput): AutomationPlan {
   if (!startFill || startIndex > throughIndex) return { ...empty, startFill: null, through: cursor };
   const signalIndex = startIndex - 1;
   const enabledFromMs = Date.parse(enabledFrom);
-  const automated = state.orders
-    .filter((order) => order.automation_strategy_id === strategyId)
-    .sort(compareOrders);
-  const priorAutomated = automated.filter((order) => order.session < startFill);
-  const priorAll = state.orders.filter((order) => order.session < startFill);
+  const ledger = [...state.orders].sort(compareOrders);
+  const priorAll = ledger.filter((order) => order.session < startFill);
   const positions = new Map<string, PositionState>();
+  const holdings = new Map<string, number>();
   const lastSide = new Map<string, OrderSide>();
-  for (const order of priorAutomated) applyOrder(order, positions, dates, lastSide);
+  for (const order of priorAll) {
+    applyOrder(order, positions, holdings, dates, lastSide, order.automation_strategy_id === strategyId);
+  }
   let cash = cashAfter(priorAll, state.portfolio.initial_cash);
 
   const stocks = new Map(signalStocks.map((stock) => [stock.symbol, stock]));
@@ -290,7 +299,7 @@ export function planAutomation(input: AutomationPlanInput): AutomationPlan {
   }
 
   const existingBySession = new Map<string, PaperOrder[]>();
-  for (const order of automated) {
+  for (const order of ledger) {
     if (order.session < startFill || order.session > dates[throughIndex]) continue;
     const rows = existingBySession.get(order.session) ?? [];
     rows.push(order);
@@ -337,18 +346,22 @@ export function planAutomation(input: AutomationPlanInput): AutomationPlan {
       a.side !== b.side ? (a.side === "sell" ? -1 : 1) : a.side === "buy" ? b.traded - a.traded || a.symbol.localeCompare(b.symbol) : a.symbol.localeCompare(b.symbol),
     );
 
-    // These are real fills from an earlier attempt. Apply them before creating any missing order.
+    // These are real fills from an earlier attempt. Replay the whole ledger, including manual
+    // batch-1 orders, before creating any missing order. Only this strategy's orders affect its
+    // signal state; every order affects cash and aggregate holdings.
     const existing = existingBySession.get(fillSession) ?? [];
+    const existingAutomated = existing.filter((order) => order.automation_strategy_id === strategyId);
     for (const order of existing) {
-      applyOrder(order, positions, dates, lastSide);
+      const automated = order.automation_strategy_id === strategyId;
+      applyOrder(order, positions, holdings, dates, lastSide, automated);
       cash = money(cash + cashEffect(order));
-      if (order.side === "sell") resting.add(order.symbol);
-      else resting.delete(order.symbol);
+      if (automated && order.side === "sell") resting.add(order.symbol);
+      else if (automated) resting.delete(order.symbol);
     }
 
     for (const wanted of desired) {
       const stock = stocks.get(wanted.symbol);
-      const alreadyFilled = existing.some(
+      const alreadyFilled = existingAutomated.some(
         (order) =>
           order.automation_signal_session === signalSession &&
           order.symbol === wanted.symbol &&
@@ -376,6 +389,14 @@ export function planAutomation(input: AutomationPlanInput): AutomationPlan {
       if (wanted.side === "sell") {
         const position = positions.get(wanted.symbol);
         if (!position || position.quantity < 1) continue;
+        // A manual sell may have reduced the aggregate holding. Do not guess which lots it sold.
+        if ((holdings.get(wanted.symbol) ?? 0) < position.quantity) {
+          steps.push({
+            type: "skip",
+            skip: skipFor(wanted, signalSession, fillSession, "Manual paper orders changed the holding; automation will not guess which shares to sell.", userId, strategyId),
+          });
+          continue;
+        }
         const price = sellPrice(stock.open[fillBar], strategy);
         if (price <= 0) {
           steps.push({ type: "skip", skip: skipFor(wanted, signalSession, fillSession, "The opening sell price is not valid.", userId, strategyId) });
@@ -417,8 +438,10 @@ export function planAutomation(input: AutomationPlanInput): AutomationPlan {
             automation_signal_session: signalSession,
           },
           positions,
+          holdings,
           dates,
           lastSide,
+          true,
         );
         cash = money(cash + order.quantity * order.price - order.fees);
         resting.add(wanted.symbol);
@@ -468,8 +491,10 @@ export function planAutomation(input: AutomationPlanInput): AutomationPlan {
           automation_signal_session: signalSession,
         },
         positions,
+        holdings,
         dates,
         lastSide,
+        true,
       );
       cash = money(cash - order.quantity * order.price - order.fees);
       resting.delete(wanted.symbol);

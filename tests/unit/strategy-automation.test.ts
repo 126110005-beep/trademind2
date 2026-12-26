@@ -151,6 +151,46 @@ describe("paper strategy automation planning", () => {
     ]);
   });
 
+  it("does not guess which shares to sell after a manual batch-1 sell", () => {
+    const first = planAutomation({
+      history: history(),
+      strategy,
+      state: state(),
+      userId: USER,
+      strategyId: STRATEGY,
+      enabledFrom: "2026-01-05T09:00:00+05:30",
+      through: "2026-01-07",
+    });
+    const bought = fillOrder(ordersOf(first)[0]);
+    const manualSell: PaperOrder = {
+      ...bought,
+      id: "00000000-0000-4000-8000-000000000555",
+      sequence: 2,
+      side: "sell",
+      quantity: 10,
+      price: 80,
+      gross: 800,
+      fees: 0,
+      session: "2026-01-08",
+      created_at: "2026-01-08T10:00:00+05:30",
+      request_id: "00000000-0000-4000-8000-000000000555",
+      requested_at: "2026-01-08T10:00:00+05:30",
+      automation_strategy_id: null,
+      automation_run_id: null,
+      automation_signal_session: null,
+    };
+    const plan = planAutomation({
+      history: history(),
+      strategy,
+      state: state([bought, manualSell]),
+      userId: USER,
+      strategyId: STRATEGY,
+      enabledFrom: "2026-01-05T09:00:00+05:30",
+    });
+    expect(ordersOf(plan)).toEqual([]);
+    expect(plan.steps.some((step) => step.type === "skip" && step.skip.reason.includes("Manual paper orders"))).toBe(true);
+  });
+
   it("does not use a close from before enablement", () => {
     const plan = planAutomation({
       history: history(),
@@ -174,7 +214,7 @@ describe("paper strategy automation planning", () => {
       strategyId: STRATEGY,
       enabledFrom: "2026-01-05T09:00:00+05:30",
     });
-    expect(plan.steps[0]).toMatchObject({ type: "skip", skip: { fillSession: "2026-01-07" } });
+    expect(plan.steps[0]).toMatchObject({ type: "skip", skip: { fillSession: "2026-01-07", requestId: expect.any(String) } });
     expect(ordersOf(plan)[0]).toMatchObject({ fillSession: "2026-01-08", side: "buy" });
   });
 

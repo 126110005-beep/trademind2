@@ -28,6 +28,10 @@ export interface PaperOrder {
   requested_at?: string;
   order_type?: PaperOrderType;
   limit_order_id?: string | null;
+  /** Present only for fills made by saved-strategy automation. */
+  automation_strategy_id?: string | null;
+  automation_run_id?: string | null;
+  automation_signal_session?: string | null;
 }
 
 export interface PaperPortfolio {

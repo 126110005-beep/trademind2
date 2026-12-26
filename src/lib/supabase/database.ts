@@ -72,6 +72,9 @@ export type Database = {
           requested_at: string;
           order_type: PaperOrderType;
           limit_order_id: string | null;
+          automation_strategy_id: string | null;
+          automation_run_id: string | null;
+          automation_signal_session: string | null;
         };
         Insert: never;
         Update: never;
@@ -109,6 +112,71 @@ export type Database = {
           realized: number;
           unrealized: number;
           daily_pnl: number;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      strategy_automation_state: {
+        Row: {
+          strategy_id: string;
+          user_id: string;
+          status: "enabled" | "paused" | "stopped";
+          starts_at: string;
+          cursor_session: string | null;
+          updated_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      strategy_automation_periods: {
+        Row: {
+          id: string;
+          strategy_id: string;
+          user_id: string;
+          status: "enabled" | "paused" | "stopped";
+          starts_at: string;
+          ends_at: string | null;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      strategy_automation_runs: {
+        Row: {
+          id: string;
+          user_id: string;
+          strategy_id: string;
+          occurrence: string;
+          status: "queued" | "running" | "succeeded" | "failed" | "skipped" | "stopped";
+          attempt: number;
+          scheduled_for: string;
+          started_at: string | null;
+          finished_at: string | null;
+          lease_expires_at: string | null;
+          cursor_from: string | null;
+          cursor_to: string | null;
+          created_at: string;
+        };
+        Insert: never;
+        Update: never;
+        Relationships: [];
+      };
+      strategy_automation_events: {
+        Row: {
+          id: number;
+          run_id: string;
+          user_id: string;
+          strategy_id: string;
+          kind: string;
+          status: string;
+          session: string | null;
+          signal_session: string | null;
+          request_id: string | null;
+          order_id: string | null;
+          reason: string | null;
+          created_at: string;
         };
         Insert: never;
         Update: never;
@@ -200,6 +268,53 @@ export type Database = {
         Returns: undefined;
       };
       reset_paper_portfolio: { Args: Record<never, never>; Returns: undefined };
+      set_strategy_automation: {
+        Args: { p_strategy_id: string; p_status: "enabled" | "paused" | "stopped" };
+        Returns: Json;
+      };
+      claim_strategy_automation_run: {
+        Args: { p_user_id: string; p_strategy_id: string; p_occurrence: string; p_scheduled_for: string };
+        Returns: Json;
+      };
+      finish_strategy_automation_run: {
+        Args: { p_run_id: string; p_user_id: string; p_status: "succeeded" | "failed" | "skipped" | "stopped"; p_cursor_to?: string | null };
+        Returns: Json;
+      };
+      record_strategy_automation_event: {
+        Args: {
+          p_run_id: string;
+          p_user_id: string;
+          p_strategy_id: string;
+          p_kind: string;
+          p_status: string;
+          p_session?: string | null;
+          p_signal_session?: string | null;
+          p_request_id?: string | null;
+          p_order_id?: string | null;
+          p_reason?: string | null;
+        };
+        Returns: undefined;
+      };
+      place_strategy_automation_order: {
+        Args: {
+          p_run_id: string;
+          p_user_id: string;
+          p_strategy_id: string;
+          p_request_id: string;
+          p_signal_session: string;
+          p_fill_session: string;
+          p_symbol: string;
+          p_side: OrderSide;
+          p_quantity: number;
+          p_price: number;
+          p_fees: number;
+          p_requested_at: string;
+          p_expected_revision: number;
+          p_daily_pnl?: number | null;
+          p_validation_problem?: string | null;
+        };
+        Returns: Json;
+      };
     };
     Enums: Record<never, never>;
     CompositeTypes: Record<never, never>;

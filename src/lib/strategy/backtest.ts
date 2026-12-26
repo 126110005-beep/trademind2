@@ -190,6 +190,22 @@ export function scan(history: TestHistory, strategy: Strategy): ScanMatch[] {
     .sort((a, b) => b.change - a.change || a.symbol.localeCompare(b.symbol));
 }
 
+export interface StrategySignals extends TestStock {
+  /** Bar on each session, or -1 when the stock did not trade. */
+  at: Int32Array;
+  /** Whether the rules are true at the close of each bar, using no later prices. */
+  buy: Uint8Array;
+  sell: Uint8Array;
+}
+
+/** The same close-based rule evaluation used by a backtest, exposed for server-side automation. */
+export function strategySignals(history: TestHistory, strategy: Strategy): StrategySignals[] {
+  const wanted = stocksOf(strategy);
+  return history.stocks
+    .filter(({ symbol }) => wanted.includes(symbol))
+    .map((stock) => prepare(stock, strategy, history.dates.length));
+}
+
 interface Prepared extends TestStock {
   /** Bar on each session, or -1 when the stock did not trade. */
   at: Int32Array;
